@@ -186,13 +186,23 @@ function ProfitChart({ points }: ProfitChartProps) {
           <line x1={xAt(hover)} y1={PAD_T} x2={xAt(hover)} y2={H - PAD_B} stroke="var(--accent)" strokeWidth={1} strokeDasharray="3 3" opacity={0.6} />
         ) : null}
      </svg>
-      {hover !== null ? (
-        <div className="chart-tooltip" style={{ left: `calc(${(xAt(hover) / W) * 100}% + 0px)` }}>
-          <div className="tt-row"><span>Data</span><strong>{formatDayShort(points[hover].date)}</strong></div>
-          <div className="tt-row"><span>Lucro do dia</span><strong style={{ color: points[hover].profit < 0 ? 'var(--lost)' : points[hover].profit > 0 ? 'var(--won)' : 'var(--text)' }}>{formatMoney(points[hover].profit)}</strong></div>
-          <div className="tt-row"><span>Acumulado</span><strong style={{ color: points[hover].cumulative < 0 ? 'var(--lost)' : points[hover].cumulative > 0 ? 'var(--won)' : 'var(--text)' }}>{formatMoney(points[hover].cumulative)}</strong></div>
-       </div>
-      ) : null}
+      {hover !== null ? (() => {
+        const pct = (xAt(hover) / W) * 100;
+        const nearRight = pct > 80;
+        const nearLeft = pct < 20;
+        const alignStyle = nearRight
+          ? { right: 0, left: 'auto', transform: 'none' }
+          : nearLeft
+            ? { left: 0, transform: 'none' }
+            : { left: `calc(${pct}% + 0px)` };
+        return (
+          <div className="chart-tooltip" style={alignStyle}>
+            <div className="tt-row"><span>Data</span><strong>{formatDayShort(points[hover].date)}</strong></div>
+            <div className="tt-row"><span>Lucro do dia</span><strong style={{ color: points[hover].profit < 0 ? 'var(--lost)' : points[hover].profit > 0 ? 'var(--won)' : 'var(--text)' }}>{formatMoney(points[hover].profit)}</strong></div>
+            <div className="tt-row"><span>Acumulado</span><strong style={{ color: points[hover].cumulative < 0 ? 'var(--lost)' : points[hover].cumulative > 0 ? 'var(--won)' : 'var(--text)' }}>{formatMoney(points[hover].cumulative)}</strong></div>
+          </div>
+        );
+      })() : null}
       {/* Direct label do valor final sob a área (uma série só — não precisa de caixa de legenda) */}
       <div className="chart-end-label">Total {formatMoney(last.cumulative)}</div>
    </div>
