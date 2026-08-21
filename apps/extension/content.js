@@ -207,11 +207,11 @@ async function ensureAccountName() {
       }
       // Tentativa 3: qualquer texto que pareça nome de usuário (sem espaços, 3-30 chars)
       // Exclui labels de UI conhecidos do bet365
-      const UI_LABELS = /^(recompensas?|ao[- ]vivo|ao-vivo|registre[- ]se|login|logout|sair|depositar|saldo|bônus|bonus|freebet|free[- ]bet|cashout|meu|conta|pagina|página|inicio|início|ajuda|configura|notifica|mensagem|chat|promo|oferta|cassino|ao vivo|esportes|resultados|meus dados|minha conta)$/i;
+      const UI_LABELS = /recompensas?|ao[- ]vivo|registre[- ]se|login|logout|sair|depositar|saldo|bônus|bonus|freebet|free[- ]bet|cashout|meu[^\w]|conta[^\w]|pagina|página|inicio|início|ajuda|configura|notifica|mensagem|chat|promo|oferta|cassino|ao vivo|esportes|resultados|minha conta|meus dados/i;
       const candidates = Array.from(document.querySelectorAll('span, div, p')).filter((el) => {
         const t = el.textContent?.trim();
         if (!t || t.length < 3 || t.length > 30) return false;
-        if (/\d{3,}/.test(t)) return false; // números longos (saldo, etc)
+        if (/\d{3,}/.test(t)) return false;
         if (/R\$/.test(t)) return false;
         if (UI_LABELS.test(t)) return false;
         const r = el.getBoundingClientRect();
@@ -542,7 +542,7 @@ let lastBalanceSnapshotKey = null; // `${account}|${balance.toFixed(2)}`
 async function maybeAnnounceBalance(account) {
   if (!account) return;
   // Rejeitar nomes que são claramente labels de UI, não contas reais
-  if (/^(recompensas?|ao[- ]vivo|registre[- ]se|login|logout|depositar|saldo|bônus|bonus|freebet|free[- ]bet|cashout|meu|conta|pagina|página|inicio|início|ajuda|configura|notifica|mensagem|chat|promo|oferta|cassino|esportes|resultados|minha conta|meus dados)$/i.test(account)) return;
+  if (/recompensas?|ao[- ]vivo|registre[- ]se|login|logout|depositar|saldo|bônus|bonus|freebet|free[- ]bet|cashout|meu[^\w]|conta[^\w]|pagina|página|inicio|início|ajuda|configura|notifica|mensagem|chat|promo|oferta|cassino|esportes|resultados|minha conta|meus dados/i.test(account)) return;
   const balance = captureBalance();
   if (balance === null) return;
   const key = `${account}|${balance.toFixed(2)}`;
