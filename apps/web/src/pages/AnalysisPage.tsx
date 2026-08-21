@@ -11,6 +11,7 @@ import PlayerMarketTable from '../components/analysis/PlayerMarketTable';
 import MatchMarketTable from '../components/analysis/MatchMarketTable';
 import EventProfitChart from '../components/analysis/EventProfitChart';
 import LeagueProfitChart from '../components/analysis/LeagueProfitChart';
+import SettingsModal from '../components/SettingsModal';
 import ThemeToggle from '../components/ThemeToggle';
 import { fetchBets } from '../lib/api';
 import { useAnalysis, type AnalysisResult } from '../hooks/useAnalysis';
@@ -50,6 +51,7 @@ export default function AnalysisPage({ session }: { session: Session | null }) {
   const [error, setError] = useState('');
   const [tab, setTab] = useState<Tab>('events');
   const [filters, setFilters] = useState<AnalysisFilters>(DEFAULT_FILTERS);
+  const [showSettings, setShowSettings] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -103,6 +105,7 @@ export default function AnalysisPage({ session }: { session: Session | null }) {
           <a href="/gestao" className="topbar-nav-link">Gestão</a>
         </nav>
         <div className="topbar-actions">
+          <button className="btn-settings" onClick={() => setShowSettings(true)} title="Configurações">⚙️</button>
           <ThemeToggle />
           <span className="user-email">{session?.user.email}</span>
           <button className="btn btn-ghost btn-sm" onClick={() => supabase.auth.signOut()}>
@@ -152,6 +155,8 @@ export default function AnalysisPage({ session }: { session: Session | null }) {
           {tabContent}
         </ErrorBoundary>
       )}
+
+      {showSettings && <SettingsModal onClose={() => setShowSettings(false)} />}
     </div>
   );
 }

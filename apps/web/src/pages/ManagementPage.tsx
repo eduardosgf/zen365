@@ -4,7 +4,8 @@ import {
   formatDate,
 } from '../lib/format';
 import { useManagement } from '../hooks/useManagement';
-import type { ManagementPeriod, ManagementSettings } from '@zen365/domain';
+import type { ManagementPeriod } from '@zen365/domain';
+import SettingsModal from '../components/SettingsModal';
 import ThemeToggle from '../components/ThemeToggle';
 import BetModal from '../components/analysis/BetModal';
 
@@ -134,9 +135,7 @@ export default function ManagementPage() {
           <p className="management-subtitle">Controle sua banca, exposição e risco.</p>
         </div>
         <div className="management-header-right">
-          <button className="btn-settings" onClick={() => setSettingsTab(true)} title="Configurações de gestão">
-            ⚙️
-          </button>
+          <button className="btn-settings" onClick={() => setSettingsTab(true)} title="Configurações">⚙️</button>
           <div className="management-period">
             <span className="period-label">Período</span>
             <div className="period-buttons">
@@ -438,138 +437,12 @@ export default function ManagementPage() {
       </div>
 
       {settingsTab && (
-        <div className="modal-overlay" onClick={() => setSettingsTab(false)}>
-          <div className="modal" onClick={e => e.stopPropagation()} style={{ maxWidth: 480 }}>
-            <div className="modal-header">
-              <h3>⚙️ Configurações de Gestão</h3>
-              <button className="btn-close" onClick={() => setSettingsTab(false)}>✕</button>
-            </div>
-            <SettingsForm settings={m.settings} onSave={async (s) => { await m.saveSettings(s); setSettingsTab(false); }} />
-          </div>
-        </div>
+        <SettingsModal onClose={() => { setSettingsTab(false); }} />
       )}
 
       {modalBet && (
         <BetModal title={modalBet.event || 'Detalhes da aposta'} bets={[modalBet]} onClose={() => setModalBet(null)} />
       )}
-    </div>
-  );
-}
-
-function SettingsForm({ settings, onSave }: { settings: ManagementSettings; onSave: (s: Partial<ManagementSettings>) => Promise<void> }) {
-  const [form, setForm] = useState({ ...settings });
-  const [saving, setSaving] = useState(false);
-
-  const handleSave = async () => {
-    setSaving(true);
-    await onSave(form);
-    setSaving(false);
-  };
-
-  return (
-    <div className="settings-form">
-      <div className="form-row">
-        <label>Banca inicial</label>
-        <input
-          type="number"
-          className="form-input"
-          value={form.initialBankroll || ''}
-          onChange={e => setForm(f => ({ ...f, initialBankroll: Number(e.target.value) }))}
-          placeholder="R$ 0,00"
-        />
-        <span className="form-hint">Valor de referência para curva de banca e drawdown. Se 0, usa saldo da conta.</span>
-      </div>
-      <div className="form-row">
-        <label>Stake padrão</label>
-        <input
-          type="number"
-          className="form-input"
-          value={form.defaultStake}
-          onChange={e => setForm(f => ({ ...f, defaultStake: Number(e.target.value) }))}
-          placeholder="R$ 50,00"
-        />
-      </div>
-      <div className="form-row">
-        <label>Método</label>
-        <select
-          className="form-input"
-          value={form.stakeMethod}
-          onChange={e => setForm(f => ({ ...f, stakeMethod: e.target.value as any }))}
-        >
-          <option value="fixed">Valor fixo</option>
-          <option value="percent">Percentual da banca</option>
-        </select>
-      </div>
-      {form.stakeMethod === 'percent' && (
-        <div className="form-row">
-          <label>Percentual</label>
-          <input
-            type="number"
-            className="form-input"
-            value={form.defaultStakePercent}
-            onChange={e => setForm(f => ({ ...f, defaultStakePercent: Number(e.target.value) }))}
-            step="0.1"
-            placeholder="1,00%"
-          />
-        </div>
-      )}
-      <div className="form-row">
-        <label>Limite de perda diária</label>
-        <input
-          type="number"
-          className="form-input"
-          value={form.dailyLossLimit ?? ''}
-          onChange={e => setForm(f => ({ ...f, dailyLossLimit: e.target.value ? Number(e.target.value) : null }))}
-          placeholder="R$ 200,00"
-        />
-      </div>
-      <div className="form-row">
-        <label>Limite de perda semanal</label>
-        <input
-          type="number"
-          className="form-input"
-          value={form.weeklyLossLimit ?? ''}
-          onChange={e => setForm(f => ({ ...f, weeklyLossLimit: e.target.value ? Number(e.target.value) : null }))}
-          placeholder="R$ 500,00"
-        />
-      </div>
-      <div className="form-row">
-        <label>Stake máxima</label>
-        <input
-          type="number"
-          className="form-input"
-          value={form.maxStake ?? ''}
-          onChange={e => setForm(f => ({ ...f, maxStake: e.target.value ? Number(e.target.value) : null }))}
-          placeholder="R$ 200,00"
-        />
-      </div>
-      <div className="form-row">
-        <label>Exposição máxima (%)</label>
-        <input
-          type="number"
-          className="form-input"
-          value={form.maxExposurePercent ?? ''}
-          onChange={e => setForm(f => ({ ...f, maxExposurePercent: e.target.value ? Number(e.target.value) : null }))}
-          step="0.1"
-          placeholder="10%"
-        />
-      </div>
-      <div className="form-row">
-        <label>Drawdown máximo (%)</label>
-        <input
-          type="number"
-          className="form-input"
-          value={form.maxDrawdownPercent ?? ''}
-          onChange={e => setForm(f => ({ ...f, maxDrawdownPercent: e.target.value ? Number(e.target.value) : null }))}
-          step="0.1"
-          placeholder="15%"
-        />
-      </div>
-      <div className="form-actions">
-        <button className="btn btn-ghost" onClick={handleSave} disabled={saving}>
-          {saving ? 'Salvando…' : 'Salvar'}
-        </button>
-      </div>
     </div>
   );
 }

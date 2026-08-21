@@ -6,6 +6,7 @@ import BetTable from '../components/BetTable';
 import Charts from '../components/Charts';
 import ConfirmModal from '../components/ConfirmModal';
 import ManualBetModal from '../components/ManualBetModal';
+import SettingsModal from '../components/SettingsModal';
 import ThemeToggle from '../components/ThemeToggle';
 import { applyMutations, applyThenRefresh, buildDeleteMutation, buildStatusMutation, fetchAccountBalances, fetchBets } from '../lib/api';
 import { formatMoney } from '../lib/format';
@@ -39,6 +40,7 @@ export default function DashboardPage({ session }: { session: Session | null }) 
   const [showManualModal, setShowManualModal] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState<{ bet: Bet } | null>(null);
   const [confirmClearAll, setConfirmClearAll] = useState(false);
+  const [showSettings, setShowSettings] = useState(false);
   const [mgmtSettings, setMgmtSettings] = useState<ManagementSettings>(DEFAULT_MANAGEMENT_SETTINGS);
 
   useEffect(() => {
@@ -271,6 +273,7 @@ export default function DashboardPage({ session }: { session: Session | null }) 
           <a href="/gestao" className="topbar-nav-link">Gestão</a>
         </nav>
         <div className="topbar-actions">
+          <button className="btn-settings" onClick={() => setShowSettings(true)} title="Configurações">⚙️</button>
           <ThemeToggle />
           <span className="user-email">{session?.user.email}</span>
           <button className="btn btn-ghost btn-sm" onClick={() => supabase.auth.signOut()}>
@@ -455,6 +458,8 @@ export default function DashboardPage({ session }: { session: Session | null }) 
           onCancel={() => setConfirmClearAll(false)}
         />
       )}
+
+      {showSettings && <SettingsModal onClose={() => { setShowSettings(false); void load(); }} />}
     </div>
   );
 }
