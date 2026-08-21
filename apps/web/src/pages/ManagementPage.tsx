@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import {
   formatMoney,
+  formatDate,
 } from '../lib/format';
 import { useManagement } from '../hooks/useManagement';
 import type { ManagementPeriod, ManagementSettings } from '@zen365/domain';
@@ -21,6 +22,8 @@ export default function ManagementPage() {
   const m = useManagement();
   const [settingsTab, setSettingsTab] = useState(false);
   const [modalBet, setModalBet] = useState<any>(null);
+  const [chartFilter, setChartFilter] = useState<'year' | 'month' | 'week'>('year');
+  const [hoveredDot, setHoveredDot] = useState<{ idx: number; x: number; y: number } | null>(null);
 
   if (m.loading) {
     return (
@@ -218,47 +221,96 @@ export default function ManagementPage() {
       </div>
 
       <div className="management-section">
-        <h2 className="section-title">Evolução da banca</h2>
+        <div className="section-header">
+          <h2 className="section-title">Evolução da banca</h2>
+          <div className="chart-filters">
+            {(['week', 'month', 'year'] as const).map(f => (
+              <button key={f} className={`period-btn${chartFilter === f ? ' active' : ''}`} onClick={() => setChartFilter(f)}>
+                {f === 'week' ? 'Semana' : f === 'month' ? 'Mês' : 'Ano'}
+              </button>
+            ))}
+          </div>
+        </div>
         <div className="bankroll-chart-container">
-          {m.bankrollTimeline.length > 1 ? (
-            <div className="bankroll-chart-simple">
-              <svg viewBox={`0 0 ${Math.max(m.bankrollTimeline.length * 40, 400)} 200`} className="bankroll-svg">
-                {(() => {
-                  const values = m.bankrollTimeline.map(t => t.value);
-                  const min = Math.min(...values);
-                  const max = Math.max(...values);
-                  const range = max - min || 1;
-                  const pad = 20;
-                  const w = Math.max(m.bankrollTimeline.length * 40, 400);
-                  const h = 200;
-                  const points = m.bankrollTimeline.map((t, i) => {
-                    const x = pad + (i / (m.bankrollTimeline.length - 1)) * (w - pad * 2);
-                    const y = pad + (1 - (t.value - min) / range) * (h - pad * 2);
-                    return `${x},${y}`;
-                  });
-                  return (
-                    <>
-                      <polyline
-                        fill="none"
-                        stroke="var(--accent)"
-                        strokeWidth="2"
-                        points={points.join(' ')}
-                      />
-                      {m.bankrollTimeline.map((t, i) => {
-                        const x = pad + (i / (m.bankrollTimeline.length - 1)) * (w - pad * 2);
-                        const y = pad + (1 - (t.value - min) / range) * (h - pad * 2);
-                        return (
-                          <circle key={i} cx={x} cy={y} r="3" fill="var(--accent)" />
-                        );
-                      })}
-                    </>
-                  );
-                })()}
-              </svg>
-            </div>
-          ) : (
-            <div className="empty" style={{ padding: '40px 0' }}>Dados insuficientes para gráfico de evolução.</div>
-          )}
+          {(() => {
+            const now = new Date();
+            let cutoff: Date | undefined;
+            if (chartFilter === 'week') cutoff = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+            else if (chartFilter === 'month') cutoff = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+            else cutoff = new Date(now.getFullYear(), 0, 1);
+
+            const filtered = chartFilter === 'year' && !cutoff
+              ? m.bankrollTimeline
+              : m.bankrollTimeline.filter(t => !t.date || new Date(t.date) >= cutoff!);
+
+            if (filtered.length < 2) {
+              return <div className="empty" style={{ padding: '40px 0' }}>Dados insuficientes para gráfico de evolução.</div>;
+            }
+
+            const values = filtered.map(t => t.value);
+            const min = Math.min(...values);
+            const max = Math.max(...values);
+            const range = max - min || 1;
+            const pad = 20;
+            const w = Math.max(filtered.length * 40, 400);
+            const h = 200;
+
+            return (
+              <div className="bankroll-chart-simple" style={{ position: 'relative' }}>
+                <svg viewBox={`0 0 ${w} ${h}`} className="bankroll-svg"
+                  onMouseLeave={() => setHoveredDot(null)}>
+                  {(() => {
+                    const points = filtered.map((t, i) => {
+                      const x = pad + (i / (filtered.length - 1)) * (w - pad * 2);
+                      const y = pad + (1 - (t.value - min) / range) * (h - pad * 2);
+                      return `${x},${y}`;
+                    });
+                    return (
+                      <>
+                        <polyline fill="none" stroke="var(--accent)" strokeWidth="2" points={points.join(' ')} />
+                        {filtered.map((t, i) => {
+                          const x = pad + (i / (filtered.length - 1)) * (w - pad * 2);
+                          const y = pad + (1 - (t.value - min) / range) * (h - pad * 2);
+                          return (
+                            <circle key={i} cx={x} cy={y} r="4" fill="var(--accent)"
+                              style={{ cursor: 'pointer', transition: 'r 0.15s' }}
+                              onMouseEnter={(e) => {
+                                const rect = (e.target as SVGElement).closest('.bankroll-chart-simple')!.getBoundingClientRect();
+                                const svgRect = (e.target as SVGElement).closest('svg')!.getBoundingClientRect();
+                                setHoveredDot({
+                                  idx: i,
+                                  x: svgRect.left + (x / w) * svgRect.width - rect.left,
+                                  y: svgRect.top + (y / h) * svgRect.height - rect.top,
+                                });
+                              }}
+                            />
+                          );
+                        })}
+                      </>
+                    );
+                  })()}
+                </svg>
+                {hoveredDot && filtered[hoveredDot.idx] && (
+                  <div className="chart-tooltip" style={{
+                    position: 'absolute',
+                    left: hoveredDot.x,
+                    top: hoveredDot.y - 10,
+                    transform: 'translate(-50%, -100%)',
+                    pointerEvents: 'none',
+                  }}>
+                    <div className="tt-row">
+                      <span>Data</span>
+                      <strong>{filtered[hoveredDot.idx].date ? formatDate(filtered[hoveredDot.idx].date!) : 'Início'}</strong>
+                    </div>
+                    <div className="tt-row">
+                      <span>Banca</span>
+                      <strong>{formatMoney(filtered[hoveredDot.idx].value)}</strong>
+                    </div>
+                  </div>
+                )}
+              </div>
+            );
+          })()}
         </div>
       </div>
 

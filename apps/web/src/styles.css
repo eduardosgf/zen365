@@ -1358,6 +1358,13 @@ tbody tr:last-child td {
 .section-header .section-title {
   margin: 0;
 }
+.chart-filters {
+  display: flex;
+  gap: 4px;
+  background: var(--card);
+  border-radius: var(--radius-sm);
+  padding: 3px;
+}
 
 .bankroll-chart-container {
   background: var(--card);
