@@ -793,11 +793,8 @@ tbody tr:last-child td {
   font-weight: 500;
 }
 .multi-tooltip {
-  display: none;
-  position: absolute;
-  bottom: calc(100% + 6px);
-  left: 50%;
-  transform: translateX(-50%);
+  display: block;
+  position: fixed;
   background: var(--panel);
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
@@ -805,12 +802,9 @@ tbody tr:last-child td {
   min-width: 220px;
   max-width: 400px;
   box-shadow: var(--shadow-pop);
-  z-index: 100;
+  z-index: 9999;
   white-space: normal;
   pointer-events: none;
-}
-.multi-cell:hover .multi-tooltip {
-  display: block;
 }
 .multi-tooltip-line {
   display: block;

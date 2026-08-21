@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState, useCallback, useEffect } from 'react';
 import type { Bet, BetStatus } from '@zen365/domain';
 import { formatDate, formatMoney, statusLabel } from '../lib/format';
 
@@ -7,14 +7,11 @@ const TERMINAL_STATUSES: BetStatus[] = ['won', 'lost', 'void', 'cashout'];
 const MULTI_HEADER_RE = /^(dupla|tripla|múltiplas seleções|multipla)/i;
 
 function deriveMulti(bet: Bet): { isMulti: boolean; selCount: number; selections: string[]; markets: string[] } {
-  // Source 1: stored fields (future-proof)
   if (bet.isMultiple && bet.multiSelections && bet.multiSelections.length > 1) {
     return { isMulti: true, selCount: bet.multiSelections.length, selections: bet.multiSelections, markets: bet.multiMarkets ?? [] };
   }
-  // Source 2: selection contains pipe separators (from content.js multi extraction)
   if (bet.selection && bet.selection.includes('|')) {
     const selections = bet.selection.split('|').map(s => s.trim()).filter(Boolean);
-    // market field stores per-selection markets pipe-separated
     const markets = bet.market && bet.market.includes('|')
       ? bet.market.split('|').map(s => s.trim()).filter(Boolean)
       : [];
@@ -44,12 +41,47 @@ function StatusBadge({ status }: { status: BetStatus }) {
 }
 
 function MultiTooltip({ label, items, renderLine }: { label: string; items: string[]; renderLine: (item: string, i: number) => React.ReactNode }) {
+  const triggerRef = useRef<HTMLSpanElement>(null);
+  const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
   const [show, setShow] = useState(false);
+
+  const updatePos = useCallback(() => {
+    if (!triggerRef.current) return;
+    const rect = triggerRef.current.getBoundingClientRect();
+    const tooltipW = 260;
+    let left = rect.left + rect.width / 2 - tooltipW / 2;
+    let top = rect.top - 8;
+    if (left < 8) left = 8;
+    if (left + tooltipW > window.innerWidth - 8) left = window.innerWidth - tooltipW - 8;
+    setPos({ top, left });
+  }, []);
+
+  useEffect(() => {
+    if (show) {
+      updatePos();
+      const onScroll = () => updatePos();
+      window.addEventListener('scroll', onScroll, true);
+      window.addEventListener('resize', onScroll);
+      return () => {
+        window.removeEventListener('scroll', onScroll, true);
+        window.removeEventListener('resize', onScroll);
+      };
+    }
+  }, [show, updatePos]);
+
   return (
-    <span className="multi-cell" onMouseEnter={() => setShow(true)} onMouseLeave={() => setShow(false)}>
+    <span
+      ref={triggerRef}
+      className="multi-cell"
+      onMouseEnter={() => setShow(true)}
+      onMouseLeave={() => setShow(false)}
+    >
       <span className="multi-label">{label}</span>
-      {show && (
-        <span className="multi-tooltip">
+      {show && pos && (
+        <span
+          className="multi-tooltip"
+          style={{ position: 'fixed', top: pos.top, left: pos.left, transform: 'translateY(-100%)' }}
+        >
           {items.map((item, i) => <span key={i} className="multi-tooltip-line">{renderLine(item, i)}</span>)}
         </span>
       )}
