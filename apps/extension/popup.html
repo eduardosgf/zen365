@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <title>Zen365</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <div class="wrap">
+    <div class="brand"><span class="brand-mark"></span> Zen365</div>
+
+    <div class="rows">
+      <div class="row">
+        <span class="row-label">Conta</span>
+        <span class="row-value" id="account-value">Carregando…</span>
+      </div>
+      <div class="row">
+        <span class="row-label">Captura</span>
+        <span class="row-value" id="capture-value"><span class="dot" id="capture-dot"></span><span id="capture-text">Carregando…</span></span>
+      </div>
+      <div class="row">
+        <span class="row-label">Sincronização</span>
+        <span class="row-value" id="sync-value"><span class="dot" id="sync-dot"></span><span id="sync-text">Carregando…</span></span>
+      </div>
+    </div>
+
+    <p class="hint" id="hint"></p>
+
+    <button class="btn-primary" id="open-dashboard">Abrir dashboard completo</button>
+  </div>
+  <script src="popup.js" type="module"></script>
+</body>
+</html>

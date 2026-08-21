@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Zen365 — Dashboard de Apostas</title>
+    <script>
+      // Aplica o tema antes do React montar para evitar flash de cor errada
+      // (FOUC) quando o usuário recarrega a página em modo dark.
+      (function () {
+        try {
+          var stored = window.localStorage.getItem('zen365-theme');
+          var theme = stored === 'dark' ? 'dark' : 'light';
+          document.documentElement.setAttribute('data-theme', theme);
+          document.documentElement.style.colorScheme = theme;
+        } catch (_) {
+          document.documentElement.setAttribute('data-theme', 'light');
+          document.documentElement.style.colorScheme = 'light';
+        }
+      })();
+   </script>
+ </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+ </body>
+</html>

@@ -1,0 +1,16 @@
+{
+  "name": "@zen365/domain",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "import": "./src/index.js"
+    }
+  },
+  "scripts": {
+    "build": "echo \"@zen365/domain is plain ESM; no build step\"",
+    "test": "node --test"
+  }
+}

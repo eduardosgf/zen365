@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Zen365</title>
+  <link rel="stylesheet" href="dashboard.css" />
+</head>
+<body>
+  <main class="wrap">
+    <header class="topbar">
+      <div class="brand"><span class="brand-mark"></span><span class="brand-name">Zen365</span></div>
+      <div id="accountActions" class="account-actions" hidden>
+        <span id="accountEmail" class="account-email"></span>
+        <button id="openWebDashboardBtn" class="btn-ghost">Abrir dashboard</button>
+        <button id="signOutBtn" class="btn-ghost">Sair</button>
+      </div>
+    </header>
+
+    <section id="authView" class="auth-card" hidden>
+      <div class="auth-copy">
+        <h1>Suas apostas, em qualquer lugar.</h1>
+        <p>Entre para sincronizar o histórico da extensão com o seu dashboard Zen365 na nuvem.</p>
+      </div>
+      <form id="authForm" class="auth-form">
+        <h2 id="authTitle">Entrar</h2>
+        <label>E-mail<input id="emailInput" type="email" autocomplete="email" required /></label>
+        <label>Senha<input id="passwordInput" type="password" autocomplete="current-password" minlength="6" required /></label>
+        <p id="authMessage" class="form-message" aria-live="polite"></p>
+        <button id="authSubmitBtn" class="btn-primary" type="submit">Entrar</button>
+        <button id="authModeBtn" class="btn-link" type="button">Criar uma conta</button>
+      </form>
+    </section>
+
+    <section id="dashboardView" hidden>
+      <section class="sync-card">
+        <div class="sync-row">
+          <div class="sync-row-text">
+            <span class="sync-title">Captura de apostas</span>
+            <span class="sync-desc">A extensão lê apenas apostas já confirmadas na página “Minhas Apostas”.</span>
+          </div>
+          <div class="sync-row-controls">
+            <span id="toggleLabel" class="status-label">Desativado</span>
+            <label class="switch"><input type="checkbox" id="activeToggle" /><span class="slider"></span></label>
+          </div>
+        </div>
+        <div class="sync-divider"></div>
+        <div class="sync-row">
+          <div class="sync-row-text"><span class="sync-title">Sincronização de abas</span><span class="sync-desc">Mantém uma aba de “Minhas Apostas” disponível em segundo plano.</span></div>
+          <div class="sync-row-controls">
+            <select id="intervalSelect" class="pill-select"><option value="1">1 min</option><option value="2">2 min</option><option value="3">3 min</option><option value="5">5 min</option><option value="10">10 min</option></select>
+            <label class="switch"><input type="checkbox" id="autoRefreshToggle" /><span class="slider"></span></label>
+          </div>
+        </div>
+        <div class="sync-divider"></div>
+        <div class="sync-row sync-row-compact">
+          <span class="sync-timer"><span class="sync-timer-label">Última verificação</span><span id="lastCheckValue">—</span></span>
+          <span class="sync-timer"><span class="sync-timer-label">Próxima em</span><span id="nextCheckValue">—</span></span>
+          <button id="syncNowBtn" class="btn-ghost">Sincronizar agora</button>
+          <span id="syncStatus" class="sync-status" aria-live="polite"></span>
+        </div>
+        <div class="sync-divider"></div>
+        <div class="sync-row sync-row-compact">
+          <label class="sync-timer-label" for="openBetsUrlInput">URL de “Minhas Apostas”</label>
+          <input id="openBetsUrlInput" class="url-input" type="url" placeholder="URL da aba Em Aberto" />
+        </div>
+      </section>
+
+      <section class="summary-bar">
+        <div class="summary-item"><span class="summary-label">Total apostado</span><span id="totalStaked" class="summary-value">R$ 0,00</span></div>
+        <div class="summary-item"><span class="summary-label">Ganhas</span><span id="totalWon" class="summary-value tone-green">0</span></div>
+        <div class="summary-item"><span class="summary-label">Perdidas</span><span id="totalLost" class="summary-value tone-red">0</span></div>
+        <div class="summary-item"><span class="summary-label">Pendentes</span><span id="totalPending" class="summary-value tone-yellow">0</span></div>
+        <div class="summary-item summary-hero"><span class="summary-label">Lucro / prejuízo</span><span id="totalProfit" class="summary-value summary-value-hero">R$ 0,00</span></div>
+      </section>
+
+      <section class="table-card">
+        <div class="table-header">
+          <h2>Histórico</h2>
+          <div class="table-controls">
+            <select id="filterType" class="pill-select"><option value="all">Todas</option><option value="today">Hoje</option><option value="today_yesterday">Hoje e ontem</option><option value="last7">Últimos 7 dias</option><option value="current_month">Mês atual</option><option value="specific_month">Escolher mês</option></select>
+            <select id="filterMonthSelect" class="pill-select" hidden><option value="0">Janeiro</option><option value="1">Fevereiro</option><option value="2">Março</option><option value="3">Abril</option><option value="4">Maio</option><option value="5">Junho</option><option value="6">Julho</option><option value="7">Agosto</option><option value="8">Setembro</option><option value="9">Outubro</option><option value="10">Novembro</option><option value="11">Dezembro</option></select>
+            <select id="filterYearSelect" class="pill-select" hidden></select>
+            <button id="clearBtn" class="btn-ghost">Limpar tudo</button>
+          </div>
+        </div>
+        <div class="table-scroll"><table><thead><tr><th>Data/Hora</th><th>Conta</th><th>Evento</th><th>Times</th><th>Odd</th><th>Apostado</th><th>Retorno pot.</th><th>Status</th><th>Lucro</th><th></th></tr></thead><tbody id="betsTableBody"></tbody></table></div>
+      </section>
+    </section>
+  </main>
+  <script type="module" src="dashboard.js"></script>
+</body>
+</html>

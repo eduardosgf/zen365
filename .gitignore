@@ -1,0 +1,20 @@
+node_modules/
+dist/
+coverage/
+.env
+.env.*
+!.env.example
+.supabase/
+supabase/.branches/
+.DS_Store
+*.tsbuildinfo
+Screenshot_*.png
+
+# Old root-level extension files (moved to apps/extension/)
+/background.js
+/content.js
+/dashboard.css
+/dashboard.html
+/dashboard.js
+/manifest.json
+/icons/
