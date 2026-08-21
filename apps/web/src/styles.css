@@ -180,9 +180,9 @@ a:hover {
 
 /* ── Top bar ──────────────────────────────────────────────────────────── */
 .topbar {
-  display: flex;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
   align-items: center;
-  justify-content: space-between;
   gap: 16px;
   margin-bottom: 28px;
   padding-bottom: 16px;
@@ -199,10 +199,32 @@ a:hover {
   gap: 8px;
 }
 .brand-logo {
-  width: 24px;
-  height: 24px;
+  width: 34px;
+  height: 34px;
   border-radius: 4px;
   object-fit: contain;
+}
+
+.topbar-nav {
+  display: flex;
+  justify-content: center;
+  gap: 24px;
+}
+.topbar-nav-link {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--muted);
+  text-decoration: none;
+  padding: 4px 0;
+  border-bottom: 2px solid transparent;
+  transition: color 0.15s, border-color 0.15s;
+}
+.topbar-nav-link:hover {
+  color: var(--text);
+}
+.topbar-nav-link.active {
+  color: var(--accent);
+  border-bottom-color: var(--accent);
 }
 
 .topbar-actions {

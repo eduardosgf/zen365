@@ -250,8 +250,11 @@ export default function DashboardPage({ session }: { session: Session | null }) 
           <img src="/logo.png" alt="Zen365" className="brand-logo" />
           {APP_NAME}
         </div>
+        <nav className="topbar-nav">
+          <a href="/dashboard" className="topbar-nav-link active">Dashboard</a>
+          <a href="/analysis" className="topbar-nav-link">Análise</a>
+        </nav>
         <div className="topbar-actions">
-          <a href="/analysis" className="btn btn-ghost btn-sm">Análise</a>
           <ThemeToggle />
           <span className="user-email">{session?.user.email}</span>
           <button className="btn btn-ghost btn-sm" onClick={() => supabase.auth.signOut()}>

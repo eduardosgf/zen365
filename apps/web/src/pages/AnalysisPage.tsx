@@ -95,10 +95,13 @@ export default function AnalysisPage({ session }: { session: Session | null }) {
       <header className="topbar">
         <div className="brand">
           <img src="/logo.png" alt="Zen365" className="brand-logo" />
-          {APP_NAME} — Análise
+          {APP_NAME}
         </div>
+        <nav className="topbar-nav">
+          <a href="/dashboard" className="topbar-nav-link">Dashboard</a>
+          <a href="/analysis" className="topbar-nav-link active">Análise</a>
+        </nav>
         <div className="topbar-actions">
-          <a href="/dashboard" className="btn btn-ghost btn-sm">Dashboard</a>
           <ThemeToggle />
           <span className="user-email">{session?.user.email}</span>
           <button className="btn btn-ghost btn-sm" onClick={() => supabase.auth.signOut()}>
