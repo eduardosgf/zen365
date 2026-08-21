@@ -95,7 +95,7 @@ export default function ManualBetModal({ onClose, onSaved }: ManualBetModalProps
   };
 
   return (
-    <div className="modal-overlay" onClick={onClose}>
+    <div className="modal-overlay">
       <div className="modal" onClick={e => e.stopPropagation()} style={{ maxWidth: 520 }}>
         <div className="modal-header">
           <h3>Aposta Manual</h3>
