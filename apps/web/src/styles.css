@@ -739,7 +739,7 @@ tbody tr:last-child td {
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-card);
   padding: 20px;
-  overflow: hidden;
+  overflow: visible;
 }
 .chart-card .chart-title {
   font-size: 13px;
