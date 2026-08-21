@@ -3,6 +3,7 @@ import type { Session } from '@supabase/supabase-js';
 import type { Bet, BetStatus } from '@zen365/domain';
 import BetTable from '../components/BetTable';
 import Charts from '../components/Charts';
+import ManualBetModal from '../components/ManualBetModal';
 import ThemeToggle from '../components/ThemeToggle';
 import { applyMutations, applyThenRefresh, buildDeleteMutation, buildStatusMutation, fetchAccountBalances, fetchBets } from '../lib/api';
 import { formatMoney } from '../lib/format';
@@ -33,6 +34,7 @@ export default function DashboardPage({ session }: { session: Session | null }) 
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [accountBalances, setAccountBalances] = useState<{ account: string; balance: number; captured_at: string }[]>([]);
+  const [showManualModal, setShowManualModal] = useState(false);
 
   // Helper: same local day (ignoring time)
   const isSameLocalDay = (first: Date, second: Date): boolean =>
@@ -369,6 +371,10 @@ export default function DashboardPage({ session }: { session: Session | null }) 
             </option>
           ))}
         </select>
+
+        <button className="btn-add-bet" onClick={() => setShowManualModal(true)} title="Adicionar aposta manual">
+          <span className="btn-add-icon">+</span> Aposta Manual
+        </button>
       </div>
 
       {loading ? (
@@ -377,6 +383,13 @@ export default function DashboardPage({ session }: { session: Session | null }) 
         </div>
       ) : (
         <BetTable bets={filtered} working={working} onSetStatus={setStatus} onDelete={removeBet} />
+      )}
+
+      {showManualModal && (
+        <ManualBetModal
+          onClose={() => setShowManualModal(false)}
+          onSaved={() => { setShowManualModal(false); void load(); }}
+        />
       )}
     </div>
   );

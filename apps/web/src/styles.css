@@ -489,6 +489,104 @@ a:hover {
   box-shadow: 0 0 0 3px var(--accent-soft);
 }
 
+/* ── Botão Aposta Manual ──────────────────────────────────────────────── */
+.btn-add-bet {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: var(--accent);
+  color: var(--on-accent);
+  border: none;
+  border-radius: var(--radius-md);
+  padding: 7px 14px;
+  font-size: 13px;
+  font-family: inherit;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.15s, transform 0.1s;
+  white-space: nowrap;
+}
+.btn-add-bet:hover {
+  background: var(--accent-hover);
+}
+.btn-add-bet:active {
+  transform: scale(0.97);
+}
+.btn-add-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.2);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+/* ── Formulário de aposta manual ──────────────────────────────────────── */
+.manual-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.manual-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1;
+}
+.form-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.manual-form input,
+.manual-form select {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  color: var(--text);
+  border-radius: var(--radius-sm);
+  padding: 9px 12px;
+  font-size: 14px;
+  font-family: inherit;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.manual-form input::placeholder {
+  color: var(--muted-2);
+  opacity: 0.5;
+}
+.manual-form input:focus,
+.manual-form select:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+.form-row {
+  display: flex;
+  gap: 12px;
+}
+.form-row-3 {
+  display: flex;
+  gap: 12px;
+}
+.form-error {
+  color: var(--lost);
+  font-size: 13px;
+  padding: 8px 12px;
+  background: var(--lost-bg);
+  border-radius: var(--radius-sm);
+}
+.form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 6px;
+}
+
 /* Messages */
 .msg {
   padding: 10px 14px;
