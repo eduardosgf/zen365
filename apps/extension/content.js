@@ -614,6 +614,8 @@ async function extractOpenBetsOnce() {
         }
       });
 
+      console.log('[Zen365 Multi]', { selections, teams, markets, participantCount: participantEls.length });
+
       // Fallback: se subheader não trouxe seleções, usar participant spans
       // (filtrando textos óbvios de mercado)
       if (!selections.length) {
