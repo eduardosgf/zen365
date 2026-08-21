@@ -23,11 +23,11 @@ export default defineConfig(({ mode }) => {
         },
         background: { service_worker: 'background.js', type: 'module' },
         content_scripts: [{ matches: BET365_HOSTS, js: ['content.js'], run_at: 'document_idle' }],
-        action: { default_title: 'Zen365', default_popup: 'popup.html', default_icon: 'assets/icons/logoico.ico' },
+        action: { default_title: 'Zen365', default_popup: 'popup.html', default_icon: 'assets/icons/icone-logo.png' },
         icons: {
-          '16': 'assets/icons/logoico.ico',
-          '48': 'assets/icons/logoico.ico',
-          '128': 'assets/icons/logoico.ico'
+          '16': 'assets/icons/icone-logo.png',
+          '48': 'assets/icons/icone-logo.png',
+          '128': 'assets/icons/icone-logo.png'
         }
       },
     })],
