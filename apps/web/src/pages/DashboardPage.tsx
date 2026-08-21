@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
-import type { Bet, BetStatus } from '@zen365/domain';
+import type { Bet, BetStatus, ManagementSettings } from '@zen365/domain';
+import { DEFAULT_MANAGEMENT_SETTINGS } from '@zen365/domain';
 import BetTable from '../components/BetTable';
 import Charts from '../components/Charts';
 import ConfirmModal from '../components/ConfirmModal';
@@ -38,6 +39,14 @@ export default function DashboardPage({ session }: { session: Session | null }) 
   const [showManualModal, setShowManualModal] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState<{ bet: Bet } | null>(null);
   const [confirmClearAll, setConfirmClearAll] = useState(false);
+  const [mgmtSettings, setMgmtSettings] = useState<ManagementSettings>(DEFAULT_MANAGEMENT_SETTINGS);
+
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem('zen365-management-settings');
+      if (raw) setMgmtSettings({ ...DEFAULT_MANAGEMENT_SETTINGS, ...JSON.parse(raw) });
+    } catch {}
+  }, []);
 
   // Helper: same local day (ignoring time)
   const isSameLocalDay = (first: Date, second: Date): boolean =>
@@ -121,6 +130,10 @@ export default function DashboardPage({ session }: { session: Session | null }) 
     const won = filtered.filter(b => b.status === 'won');
     const lost = filtered.filter(b => b.status === 'lost');
     const profit = filtered.reduce<number>((acc, b) => acc + (b.profit ?? 0), 0);
+    const unitSize = mgmtSettings.stakeMethod === 'percent' && mgmtSettings.defaultStakePercent > 0
+      ? mgmtSettings.defaultStake
+      : mgmtSettings.defaultStake;
+    const profitInStakes = unitSize > 0 ? profit / unitSize : 0;
     return {
       totalStaked,
       pendingCount: pending.length,
@@ -128,8 +141,10 @@ export default function DashboardPage({ session }: { session: Session | null }) 
       wonCount: won.length,
       lostCount: lost.length,
       profit,
+      profitInStakes,
+      unitSize,
     };
-  }, [filtered]);
+  }, [filtered, mgmtSettings]);
 
   // Month options (fixed list)
   const monthOptions = useMemo(() => {
@@ -309,6 +324,13 @@ export default function DashboardPage({ session }: { session: Session | null }) 
           <div className="value" style={{ color: summary.profit < 0 ? 'var(--lost)' : summary.profit > 0 ? 'var(--won)' : 'inherit' }}>
             {formatMoney(summary.profit)}
           </div>
+        </div>
+        <div className="card">
+          <div className="label">Lucro (stakes)</div>
+          <div className="value" style={{ color: summary.profitInStakes < 0 ? 'var(--lost)' : summary.profitInStakes > 0 ? 'var(--won)' : 'inherit' }}>
+            {summary.profitInStakes >= 0 ? '+' : ''}{summary.profitInStakes.toFixed(2)}
+          </div>
+          <div className="sub">unidade: {formatMoney(summary.unitSize)}</div>
         </div>
       </section>
 
