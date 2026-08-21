@@ -88,6 +88,29 @@ const sentSettledSourceKeys = new Set();
 let extensionActive = false;
 let currentTabLabel = 'Em Aberto';
 
+// Detecta se o bet365 está logado. Quando deslogado, a página mostra um
+// formulário de login em vez da aba "Minhas Apostas" / saldo no header.
+function isBet365LoggedIn() {
+  // Tem aba "Em Aberto" ou "Resolvidas" → logado
+  const hasMyBetsTab = document.querySelector(SELECTORS.tabBar) ||
+    Array.from(document.querySelectorAll('[role="tab"], button'))
+      .some(el => /em aberto|resolvidas/i.test(el.textContent?.trim() || ''));
+  if (hasMyBetsTab) return true;
+  // Tem saldo no header → logado
+  const balanceEl = document.querySelector(SELECTORS.headerBalance);
+  if (balanceEl) return true;
+  // Fallback: procurar elemento de saldo por heurística
+  const all = document.querySelectorAll('span, div');
+  for (const el of all) {
+    const t = el.textContent?.trim();
+    if (/^R\$\s*[\d.,]+$/i.test(t)) {
+      const r = el.getBoundingClientRect();
+      if (r.top < 80 && r.top >= 0) return true;
+    }
+  }
+  return false;
+}
+
 // Check if this tab should be the controller (does auto-tab switching)
 // Using sessionStorage so each tab has its own isolated state
 // To set a tab as controller: open console and run:
@@ -116,7 +139,9 @@ function sendMessage(message) {
 
 async function refreshCaptureState() {
   const response = await sendMessage({ type: 'GET_CAPTURE_STATE' });
-  extensionActive = Boolean(response?.active);
+  // Só ativa se o toggle está ligado, o Supabase está autenticado,
+  // E o bet365 está logado (se deslogado, desativa tudo)
+  extensionActive = Boolean(response?.active && isBet365LoggedIn());
 }
 
 function getTabButton(label) {
@@ -187,6 +212,8 @@ function closeAnyOpenPopup() {
 async function ensureAccountName() {
   if (cachedAccountName) return cachedAccountName;
   if (accountCapturePromise) return accountCapturePromise;
+  // Se bet365 deslogado, não tenta capturar nome
+  if (!isBet365LoggedIn()) return null;
 
   accountCapturePromise = (async () => {
     const button = findAccountButton();
@@ -541,6 +568,8 @@ let lastBalanceSnapshotKey = null; // `${account}|${balance.toFixed(2)}`
 
 async function maybeAnnounceBalance(account) {
   if (!account) return;
+  // Se bet365 deslogado, não captura saldo
+  if (!isBet365LoggedIn()) return;
   // Rejeitar nomes que são claramente labels de UI, não contas reais
   if (/recompensas?|ao[- ]vivo|registre[- ]se|login|logout|depositar|saldo|bônus|bonus|freebet|free[- ]bet|cashout|meu[^\w]|conta[^\w]|pagina|página|inicio|início|ajuda|configura|notifica|mensagem|chat|promo|oferta|cassino|esportes|resultados|minha conta|meus dados/i.test(account)) return;
   const balance = captureBalance();
@@ -760,6 +789,16 @@ void refreshCaptureState().then(() => {
   void extractOpenBets();
   extractSettledBets();
 });
+
+// Reavalia o status de login do bet365 a cada 30s. Se o usuário deslogar,
+// `extensionActive` vira false e a captura/verificação param automaticamente.
+setInterval(() => {
+  if (!extensionActive) return;
+  if (!isBet365LoggedIn()) {
+    extensionActive = false;
+    console.log('[Zen365 DEBUG] bet365 logged out — capture disabled');
+  }
+}, 30_000);
 
 // Idempotência do setInterval de auto-switch: SET_CONTROLLER_TAB pode chegar
 // várias vezes (init + retry do background, re-attach do SW após dormir).
