@@ -53,8 +53,8 @@ export default function BetTable({ bets, working, onSetStatus, onDelete, onEdit 
                 <td className="col-secondary">{bet.account ?? '—'}</td>
                 <td>{bet.selection ?? bet.event ?? '—'}</td>
                 <td className="col-secondary">
-                  {bet.team1 && bet.team2 ? `${bet.team1} x ${bet.team2}` : '—'}
-               </td>
+                  {bet.isMultiple ? 'Múltipla' : (bet.team1 && bet.team2 ? `${bet.team1} x ${bet.team2}` : '—')}
+                </td>
                 <td>{bet.market ?? '—'}</td>
                 <td className="col-num">{bet.odds === null ? '—' : bet.odds.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</td>
                 <td className="col-num">{formatMoney(bet.stake)}</td>

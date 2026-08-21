@@ -27,6 +27,9 @@ export interface Bet {
   overUnder: 'over' | 'under' | null;
   thresholdValue: number | null;
   playerFromTeams: string | null;
+  isMultiple?: boolean;
+  multiSelections?: string[] | null;
+  multiMarkets?: string[] | null;
 }
 
 export interface BetInput extends Partial<Omit<Bet, 'version'>> {
@@ -46,6 +49,9 @@ export interface BetInput extends Partial<Omit<Bet, 'version'>> {
   overUnder?: 'over' | 'under' | null;
   thresholdValue?: number | null;
   playerFromTeams?: string | null;
+  isMultiple?: boolean;
+  multiSelections?: string[] | null;
+  multiMarkets?: string[] | null;
 }
 
 export type MutationType = 'upsert' | 'archive';

@@ -564,37 +564,90 @@ async function extractOpenBetsOnce() {
   // participante com seleção/odd/mercado vem de .myb-OpenBetParticipant.
   const visibleByFingerprint = new Map();
   document.querySelectorAll(SELECTORS.openBetItem).forEach((item) => {
-    const participantEl = item.querySelector(SELECTORS.openParticipantContainer);
+    const participantEls = item.querySelectorAll(SELECTORS.openParticipantContainer);
     const infoEl = item.querySelector(SELECTORS.openBetInfoContainer);
-    if (!participantEl || !infoEl) return;
+    if (!participantEls.length || !infoEl) return;
 
-    const { selection, odds, market, team1, team2, overUnder, thresholdValue, playerFromTeams } = extractParticipantInfo(participantEl);
-    const stake = parseMoney(infoEl.querySelector(SELECTORS.openStakeDisplay)?.textContent || '');
-    const potentialReturn = parseMoney(infoEl.querySelector(SELECTORS.openReturnDisplay)?.textContent || '');
-    if (!stake || !selection) return;
+    const isMultiple = participantEls.length > 1;
 
-    const sourceKey = extractSourceKey(item);
+    if (isMultiple) {
+      // Múltipla: extrair dados de todas as seleções
+      const selections = [];
+      const teams = [];
+      const markets = [];
+      let combinedOdds = 1;
 
-    // Pula se já enviamos esta aposta (por sourceKey, não por DOM node)
-    if (sourceKey && sentOpenBetSourceKeys.has(sourceKey)) return;
+      participantEls.forEach((pEl) => {
+        const info = extractParticipantInfo(pEl);
+        if (info.selection) selections.push(info.selection);
+        if (info.team1 && info.team2) teams.push(`${info.team1} x ${info.team2}`);
+        else if (info.team1) teams.push(info.team1);
+        if (info.market) markets.push(info.market);
+        if (info.odds) combinedOdds *= info.odds;
+      });
 
-    // Fingerprint inclui o evento pra distinguir apostas em confrontos diferentes
-    const eventText = team1 && team2 ? `${team1} x ${team2}` : (market || selection);
-    const fingerprint = makeFingerprint(selection, stake, odds, eventText);
-    const list = visibleByFingerprint.get(fingerprint) || [];
-    list.push({ item, sourceKey, selection, odds, market, team1, team2, stake, potentialReturn, overUnder, thresholdValue, playerFromTeams });
-    visibleByFingerprint.set(fingerprint, list);
+      if (!selections.length) return;
+
+      const stake = parseMoney(infoEl.querySelector(SELECTORS.openStakeDisplay)?.textContent || '');
+      const potentialReturn = parseMoney(infoEl.querySelector(SELECTORS.openReturnDisplay)?.textContent || '');
+      if (!stake) return;
+
+      const sourceKey = extractSourceKey(item);
+      if (sourceKey && sentOpenBetSourceKeys.has(sourceKey)) return;
+
+      // Odd combinada: tentar pegar do card; senão multiplicar
+      const combinedOddsText = item.querySelector('.myb-BetParticipant_HeaderOdds')?.textContent?.trim();
+      const odds = combinedOddsText ? Number.parseFloat(combinedOddsText.replace(',', '.')) : combinedOdds;
+
+      const eventText = teams.join(' | ');
+      const selectionText = selections.join(' | ');
+      const fingerprint = makeFingerprint(selectionText, stake, odds, eventText);
+      const list = visibleByFingerprint.get(fingerprint) || [];
+      list.push({
+        item, sourceKey,
+        selection: selectionText,
+        odds,
+        market: 'Múltipla',
+        team1: teams[0] || null,
+        team2: null,
+        stake,
+        potentialReturn,
+        overUnder: null,
+        thresholdValue: null,
+        playerFromTeams: null,
+        isMultiple: true,
+        multiSelections: selections,
+        multiMarkets: markets,
+      });
+      visibleByFingerprint.set(fingerprint, list);
+    } else {
+      // Aposta simples: lógica original
+      const participantEl = participantEls[0];
+      const { selection, odds, market, team1, team2, overUnder, thresholdValue, playerFromTeams } = extractParticipantInfo(participantEl);
+      const stake = parseMoney(infoEl.querySelector(SELECTORS.openStakeDisplay)?.textContent || '');
+      const potentialReturn = parseMoney(infoEl.querySelector(SELECTORS.openReturnDisplay)?.textContent || '');
+      if (!stake || !selection) return;
+
+      const sourceKey = extractSourceKey(item);
+      if (sourceKey && sentOpenBetSourceKeys.has(sourceKey)) return;
+
+      const eventText = team1 && team2 ? `${team1} x ${team2}` : (market || selection);
+      const fingerprint = makeFingerprint(selection, stake, odds, eventText);
+      const list = visibleByFingerprint.get(fingerprint) || [];
+      list.push({ item, sourceKey, selection, odds, market, team1, team2, stake, potentialReturn, overUnder, thresholdValue, playerFromTeams });
+      visibleByFingerprint.set(fingerprint, list);
+    }
   });
 
   if (!visibleByFingerprint.size) return;
 
   const candidates = [];
   visibleByFingerprint.forEach((cards, fingerprint) => {
-    cards.forEach(({ item, sourceKey, selection, odds, market, team1, team2, stake, potentialReturn, overUnder, thresholdValue, playerFromTeams }) => {
+    cards.forEach(({ item, sourceKey, selection, odds, market, team1, team2, stake, potentialReturn, overUnder, thresholdValue, playerFromTeams, isMultiple, multiSelections, multiMarkets }) => {
       candidates.push({
         fingerprint,
         sourceKey: sourceKey || crypto.randomUUID(),
-        event: selection,
+        event: isMultiple ? multiSelections.join(' | ') : (team1 && team2 ? `${team1} x ${team2}` : selection),
         selection,
         market,
         team1,
@@ -606,6 +659,9 @@ async function extractOpenBetsOnce() {
         overUnder,
         thresholdValue,
         playerFromTeams,
+        isMultiple,
+        multiSelections,
+        multiMarkets,
       });
     });
     // Marca como enviado por sourceKey (não por DOM node)

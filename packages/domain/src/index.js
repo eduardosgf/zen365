@@ -52,6 +52,9 @@ export function normalizeBet(input) {
     overUnder: input.overUnder || null,
     thresholdValue: input.thresholdValue != null ? Number(input.thresholdValue) : null,
     playerFromTeams: input.playerFromTeams || null,
+    isMultiple: input.isMultiple || false,
+    multiSelections: Array.isArray(input.multiSelections) ? input.multiSelections : null,
+    multiMarkets: Array.isArray(input.multiMarkets) ? input.multiMarkets : null,
   };
 }
 
@@ -217,11 +220,13 @@ export function detectMarketType(bet) {
   const marketText = normalizeText(bet.market || '');
   const selectionText = normalizeText(bet.selection || '');
 
+  // ── 0. MÚLTIPLA — aposta combinada é sempre match ──────────────────
+  if (marketText.includes('multipla') || marketText.includes('múltipla')) return 'match';
+
   // ── 1. JOGADOR — textos específicos de jogador ──────────────────────
   if (/time da casa|time visitante/i.test(marketText)) return 'player';
 
   if (/vitoria|vitória|win|victory|resultado final/i.test(marketText)) {
-    // "Resultado Final (Empate)" / selection "Empate" = PARTIDA
     if (/empate|draw/i.test(marketText) || /empate|draw/i.test(selectionText)) return 'match';
     const hasPlayerInParens = (text) => /\([^)]+\)/.test(text || '');
     if (bet.playerFromTeams || hasPlayerInParens(bet.team1) || hasPlayerInParens(bet.team2)) return 'player';
