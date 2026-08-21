@@ -5,7 +5,9 @@ import {
 } from '../lib/format';
 import { useManagement } from '../hooks/useManagement';
 import type { ManagementPeriod } from '@zen365/domain';
+import GearIcon from '../components/GearIcon';
 import SettingsModal from '../components/SettingsModal';
+import SiteSettings from '../components/SiteSettings';
 import ThemeToggle from '../components/ThemeToggle';
 import BetModal from '../components/analysis/BetModal';
 
@@ -22,6 +24,7 @@ const PERIOD_OPTIONS: { value: ManagementPeriod; label: string }[] = [
 export default function ManagementPage() {
   const m = useManagement();
   const [settingsTab, setSettingsTab] = useState(false);
+  const [showSiteSettings, setShowSiteSettings] = useState(false);
   const [modalBet, setModalBet] = useState<any>(null);
   const [chartFilter, setChartFilter] = useState<'year' | 'month' | 'week'>('year');
   const [hoveredDot, setHoveredDot] = useState<{ idx: number; x: number; y: number } | null>(null);
@@ -125,6 +128,7 @@ export default function ManagementPage() {
           <a href="/gestao" className="topbar-nav-link active">Gestão</a>
         </nav>
         <div className="topbar-actions">
+          <button className="btn-settings" onClick={() => setShowSiteSettings(true)} title="Configurações do site"><GearIcon /></button>
           <ThemeToggle />
         </div>
       </header>
@@ -135,7 +139,7 @@ export default function ManagementPage() {
           <p className="management-subtitle">Controle sua banca, exposição e risco.</p>
         </div>
         <div className="management-header-right">
-          <button className="btn-settings" onClick={() => setSettingsTab(true)} title="Configurações">⚙️</button>
+          <button className="btn-settings" onClick={() => setSettingsTab(true)} title="Configurações de gestão"><GearIcon size={16} /></button>
           <div className="management-period">
             <span className="period-label">Período</span>
             <div className="period-buttons">
@@ -439,6 +443,8 @@ export default function ManagementPage() {
       {settingsTab && (
         <SettingsModal onClose={() => { setSettingsTab(false); }} />
       )}
+
+      {showSiteSettings && <SiteSettings onClose={() => setShowSiteSettings(false)} />}
 
       {modalBet && (
         <BetModal title={modalBet.event || 'Detalhes da aposta'} bets={[modalBet]} onClose={() => setModalBet(null)} />
