@@ -4,6 +4,38 @@ import { formatDate, formatMoney, statusLabel } from '../lib/format';
 
 const TERMINAL_STATUSES: BetStatus[] = ['won', 'lost', 'void', 'cashout'];
 
+const MULTI_HEADER_RE = /^(dupla|tripla|múltiplas seleções|multipla)/i;
+
+function deriveMulti(bet: Bet): { isMulti: boolean; selCount: number; selections: string[]; markets: string[] } {
+  // Source 1: stored fields (future-proof)
+  if (bet.isMultiple && bet.multiSelections && bet.multiSelections.length > 1) {
+    return { isMulti: true, selCount: bet.multiSelections.length, selections: bet.multiSelections, markets: bet.multiMarkets ?? [] };
+  }
+  // Source 2: market text is "Dupla"/"Tripla"/etc. — derive from selection pipe-split
+  if (bet.market && MULTI_HEADER_RE.test(bet.market)) {
+    const selections = (bet.selection || '').split('|').map(s => s.trim()).filter(Boolean);
+    const markets = bet.multiMarkets ?? selections.map(() => bet.market!);
+    if (selections.length > 1) {
+      return { isMulti: true, selCount: selections.length, selections, markets };
+    }
+  }
+  // Source 3: selection contains pipe separators (from content.js multi extraction)
+  if (bet.selection && bet.selection.includes('|')) {
+    const selections = bet.selection.split('|').map(s => s.trim()).filter(Boolean);
+    const markets = bet.multiMarkets ?? [];
+    if (selections.length > 1) {
+      return { isMulti: true, selCount: selections.length, selections, markets };
+    }
+  }
+  return { isMulti: false, selCount: 0, selections: [], markets: [] };
+}
+
+function multipleLabel(count: number) {
+  if (count === 2) return 'Dupla';
+  if (count === 3) return 'Tripla';
+  return 'Múltiplas Seleções';
+}
+
 interface Props {
   bets: Bet[];
   working: Set<string>;
@@ -14,12 +46,6 @@ interface Props {
 
 function StatusBadge({ status }: { status: BetStatus }) {
   return <span className={`badge ${status}`}>{statusLabel(status)}</span>;
-}
-
-function multipleLabel(count: number) {
-  if (count === 2) return 'Dupla';
-  if (count === 3) return 'Tripla';
-  return 'Múltiplas Seleções';
 }
 
 function MultiTooltip({ label, items, renderLine }: { label: string; items: string[]; renderLine: (item: string, i: number) => React.ReactNode }) {
@@ -69,17 +95,15 @@ export default function BetTable({ bets, working, onSetStatus, onDelete, onEdit 
             const profitPos = bet.profit !== null && bet.profit > 0;
             const profitNeg = bet.profit !== null && bet.profit < 0;
 
-            const isMulti = bet.isMultiple && bet.multiSelections && bet.multiSelections.length > 1;
-            const selCount = isMulti ? bet.multiSelections!.length : 0;
+            const { isMulti, selCount, selections, markets } = deriveMulti(bet);
 
             const eventDisplay = isMulti
               ? multipleLabel(selCount)
               : (bet.selection ?? bet.event ?? '—');
 
-            const markets = bet.multiMarkets ?? [];
             const allSameMarket = isMulti && markets.length > 0 && markets.every(m => m === markets[0]);
             const marketDisplay = isMulti
-              ? (allSameMarket ? markets[0] : 'Mercados')
+              ? (allSameMarket ? markets[0] : (bet.market ?? '—'))
               : (bet.market ?? '—');
 
             return (
@@ -91,9 +115,9 @@ export default function BetTable({ bets, working, onSetStatus, onDelete, onEdit 
                   {isMulti ? (
                     <MultiTooltip
                       label="Times"
-                      items={bet.multiSelections!}
+                      items={selections}
                       renderLine={(sel, i) => (
-                        <>{sel}{markets[i] ? <span className="multi-market"> — {markets[i]}</span> : null}</>
+                        <>{sel}{markets[i] && !allSameMarket ? <span className="multi-market"> — {markets[i]}</span> : null}</>
                       )}
                     />
                   ) : (
@@ -104,9 +128,9 @@ export default function BetTable({ bets, working, onSetStatus, onDelete, onEdit 
                   {isMulti && !allSameMarket ? (
                     <MultiTooltip
                       label="Mercados"
-                      items={bet.multiSelections!}
+                      items={selections}
                       renderLine={(sel, i) => (
-                        <>{sel}<br/><span className="multi-market">{markets[i] ?? '—'}</span></>
+                        <>{sel}<br/><span className="multi-market">{markets[i] ?? bet.market ?? '—'}</span></>
                       )}
                     />
                   ) : (

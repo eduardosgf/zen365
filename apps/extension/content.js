@@ -580,24 +580,32 @@ async function extractOpenBetsOnce() {
       const markets = [];
       let combinedOdds = 1;
 
+      // Sempre usar subheader para nomes das seleções (mais confiável)
+      const subHeader = item.querySelector('.myb-OpenBetItem_SubHeaderText')?.textContent?.trim() || '';
+      if (subHeader) {
+        subHeader.split(',').forEach(s => {
+          const trimmed = s.trim();
+          if (trimmed) selections.push(trimmed);
+        });
+      }
+
+      // Times e mercados vêm dos participantes
       participantEls.forEach((pEl) => {
         const info = extractParticipantInfo(pEl);
-        if (info.selection) selections.push(info.selection);
         if (info.team1 && info.team2) teams.push(`${info.team1} x ${info.team2}`);
         else if (info.team1) teams.push(info.team1);
         if (info.market) markets.push(info.market);
         if (info.odds) combinedOdds *= info.odds;
       });
 
-      // Fallback: se não achou seleções nos participantes, usar subheader do card
+      // Fallback: se subheader não trouxe seleções, usar participant spans
+      // (filtrando textos óbvios de mercado)
       if (!selections.length) {
-        const subHeader = item.querySelector('.myb-OpenBetItem_SubHeaderText')?.textContent?.trim() || '';
-        if (subHeader) {
-          subHeader.split(',').forEach(s => {
-            const trimmed = s.trim();
-            if (trimmed) selections.push(trimmed);
-          });
-        }
+        const MARKET_TEXT_RE = /^(mais de|menos de|over|under|dupla chance|empate|vitoria|vitória|resultado|handicap|correct score|draw|win)\b/i;
+        participantEls.forEach((pEl) => {
+          const info = extractParticipantInfo(pEl);
+          if (info.selection && !MARKET_TEXT_RE.test(info.selection)) selections.push(info.selection);
+        });
       }
 
       if (!selections.length) return;
