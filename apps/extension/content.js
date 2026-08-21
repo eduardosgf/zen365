@@ -591,8 +591,19 @@ async function extractOpenBetsOnce() {
 
       // Para times: extrair direto do DOM de cada participante (sem fiber walk)
       participantEls.forEach((pEl) => {
-        const t1 = pEl.querySelector(SELECTORS.team1Label)?.textContent.trim() || null;
-        const t2 = pEl.querySelector(SELECTORS.team2Label)?.textContent.trim() || null;
+        // Busca flexível: qualquer elemento cuja classe contenha "Team1Name" / "Team2Name"
+        const miniMatch = pEl.querySelector('.mml-MiniMatchLiveModule, .m1-MiniMatchLiveSoccerModule');
+        let t1 = null;
+        let t2 = null;
+        if (miniMatch) {
+          t1 = miniMatch.querySelector('[class*="Team1Name"]')?.textContent.trim() || null;
+          t2 = miniMatch.querySelector('[class*="Team2Name"]')?.textContent.trim() || null;
+        }
+        // Fallback: buscar no participante inteiro
+        if (!t1 || !t2) {
+          t1 = t1 || pEl.querySelector('[class*="Team1Name"]')?.textContent.trim() || null;
+          t2 = t2 || pEl.querySelector('[class*="Team2Name"]')?.textContent.trim() || null;
+        }
         if (t1 && t2) teams.push(`${t1} x ${t2}`);
         const market = pEl.querySelector(SELECTORS.marketLabel)?.textContent.trim() || null;
         if (market) markets.push(market);
