@@ -568,7 +568,10 @@ async function extractOpenBetsOnce() {
     const infoEl = item.querySelector(SELECTORS.openBetInfoContainer);
     if (!participantEls.length || !infoEl) return;
 
-    const isMultiple = participantEls.length > 1;
+    // Detecção robusta de múltipla: participantes > 1 OU header "Dupla"/"Tripla"/etc.
+    const headerText = item.querySelector('.myb-OpenBetItem_HeaderText')?.textContent?.trim() || '';
+    const isMultipleByHeader = /dupla|tripla|multipla|múltipla|4-multiplas|5-multiplas|6-multiplas|7-multiplas|8-multiplas|9-multiplas|10-multiplas/i.test(headerText);
+    const isMultiple = participantEls.length > 1 || isMultipleByHeader;
 
     if (isMultiple) {
       // Múltipla: extrair dados de todas as seleções
@@ -586,6 +589,17 @@ async function extractOpenBetsOnce() {
         if (info.odds) combinedOdds *= info.odds;
       });
 
+      // Fallback: se não achou seleções nos participantes, usar subheader do card
+      if (!selections.length) {
+        const subHeader = item.querySelector('.myb-OpenBetItem_SubHeaderText')?.textContent?.trim() || '';
+        if (subHeader) {
+          subHeader.split(',').forEach(s => {
+            const trimmed = s.trim();
+            if (trimmed) selections.push(trimmed);
+          });
+        }
+      }
+
       if (!selections.length) return;
 
       const stake = parseMoney(infoEl.querySelector(SELECTORS.openStakeDisplay)?.textContent || '');
@@ -595,9 +609,8 @@ async function extractOpenBetsOnce() {
       const sourceKey = extractSourceKey(item);
       if (sourceKey && sentOpenBetSourceKeys.has(sourceKey)) return;
 
-      // Odd combinada: tentar pegar do card; senão multiplicar
-      const combinedOddsText = item.querySelector('.myb-BetParticipant_HeaderOdds')?.textContent?.trim();
-      const odds = combinedOddsText ? Number.parseFloat(combinedOddsText.replace(',', '.')) : combinedOdds;
+      // Odd combinada: pegar do retorno / stake (mais preciso que multiplicar)
+      const odds = potentialReturn && stake ? Number((potentialReturn / stake).toFixed(2)) : combinedOdds;
 
       const eventText = teams.join(' | ');
       const selectionText = selections.join(' | ');
@@ -607,7 +620,7 @@ async function extractOpenBetsOnce() {
         item, sourceKey,
         selection: selectionText,
         odds,
-        market: 'Múltipla',
+        market: headerText || 'Múltipla',
         team1: teams[0] || null,
         team2: null,
         stake,
