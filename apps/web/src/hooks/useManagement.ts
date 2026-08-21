@@ -65,6 +65,7 @@ export function useManagement(): ManagementData {
         .single();
       if (settingsData) {
         setSettings({
+          initialBankroll: settingsData.initial_bankroll ?? DEFAULT_MANAGEMENT_SETTINGS.initialBankroll,
           defaultStake: settingsData.default_stake ?? DEFAULT_MANAGEMENT_SETTINGS.defaultStake,
           stakeMethod: settingsData.stake_method ?? DEFAULT_MANAGEMENT_SETTINGS.stakeMethod,
           defaultStakePercent: settingsData.default_stake_percent ?? DEFAULT_MANAGEMENT_SETTINGS.defaultStakePercent,
@@ -100,10 +101,14 @@ export function useManagement(): ManagementData {
   const roi = calculateROI(resolvedBets);
 
   const exposure = calculateExposure(openBets);
-  const bankroll = currentBalance + exposure;
+  const bankrollFromBalance = currentBalance + exposure;
+  const bankroll = settings.initialBankroll > 0
+    ? settings.initialBankroll + profit
+    : bankrollFromBalance;
   const exposurePct = calculateExposurePercent(exposure, bankroll || currentBalance);
 
-  const timeline = buildBankrollTimeline(resolvedBets, currentBalance);
+  const initialForTimeline = settings.initialBankroll > 0 ? settings.initialBankroll : currentBalance;
+  const timeline = buildBankrollTimeline(resolvedBets, initialForTimeline);
   const bankrollValues = timeline.map(t => t.value);
   const drawdown = calculateDrawdown(bankrollValues);
 
@@ -120,6 +125,7 @@ export function useManagement(): ManagementData {
     setSettings(next);
     const s = next;
     const { error: rpcError } = await supabase.rpc('upsert_management_settings', {
+      p_initial_bankroll: s.initialBankroll,
       p_default_stake: s.defaultStake,
       p_stake_method: s.stakeMethod,
       p_default_stake_percent: s.defaultStakePercent,

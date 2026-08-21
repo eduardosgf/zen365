@@ -417,6 +417,17 @@ function SettingsForm({ settings, onSave }: { settings: ManagementSettings; onSa
   return (
     <div className="settings-form">
       <div className="form-row">
+        <label>Banca inicial</label>
+        <input
+          type="number"
+          className="form-input"
+          value={form.initialBankroll || ''}
+          onChange={e => setForm(f => ({ ...f, initialBankroll: Number(e.target.value) }))}
+          placeholder="R$ 0,00"
+        />
+        <span className="form-hint">Valor de referência para curva de banca e drawdown. Se 0, usa saldo da conta.</span>
+      </div>
+      <div className="form-row">
         <label>Stake padrão</label>
         <input
           type="number"

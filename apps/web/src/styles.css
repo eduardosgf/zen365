@@ -1473,6 +1473,11 @@ tbody tr:last-child td {
   flex-direction: column;
   gap: 14px;
 }
+.form-hint {
+  font-size: 11px;
+  color: var(--muted);
+  margin-top: 2px;
+}
 
 .table.clickable tr {
   cursor: pointer;

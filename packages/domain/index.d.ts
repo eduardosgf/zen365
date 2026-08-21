@@ -198,6 +198,7 @@ export type ManagementPeriod = 'all' | 'today' | '7days' | '30days' | 'month';
 export type StakeMethod = 'fixed' | 'percent';
 
 export interface ManagementSettings {
+  initialBankroll: number;
   defaultStake: number;
   stakeMethod: StakeMethod;
   defaultStakePercent: number;

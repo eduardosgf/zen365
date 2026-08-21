@@ -628,6 +628,7 @@ export function calculateRiskStatus(bets, openBets, bankroll, limits) {
 }
 
 export const DEFAULT_MANAGEMENT_SETTINGS = {
+  initialBankroll: 0,
   defaultStake: 50,
   stakeMethod: 'fixed',
   defaultStakePercent: 1,
