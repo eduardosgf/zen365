@@ -628,7 +628,7 @@ async function extractOpenBetsOnce() {
         item, sourceKey,
         selection: selectionText,
         odds,
-        market: headerText || 'Múltipla',
+        market: markets.length ? markets.join(' | ') : (headerText || 'Múltipla'),
         team1: teams[0] || null,
         team2: null,
         stake,
@@ -639,6 +639,7 @@ async function extractOpenBetsOnce() {
         isMultiple: true,
         multiSelections: selections,
         multiMarkets: markets,
+        event: headerText || 'Múltipla',
       });
       visibleByFingerprint.set(fingerprint, list);
     } else {

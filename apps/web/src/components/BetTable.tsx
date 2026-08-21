@@ -11,18 +11,13 @@ function deriveMulti(bet: Bet): { isMulti: boolean; selCount: number; selections
   if (bet.isMultiple && bet.multiSelections && bet.multiSelections.length > 1) {
     return { isMulti: true, selCount: bet.multiSelections.length, selections: bet.multiSelections, markets: bet.multiMarkets ?? [] };
   }
-  // Source 2: market text is "Dupla"/"Tripla"/etc. — derive from selection pipe-split
-  if (bet.market && MULTI_HEADER_RE.test(bet.market)) {
-    const selections = (bet.selection || '').split('|').map(s => s.trim()).filter(Boolean);
-    const markets = bet.multiMarkets ?? selections.map(() => bet.market!);
-    if (selections.length > 1) {
-      return { isMulti: true, selCount: selections.length, selections, markets };
-    }
-  }
-  // Source 3: selection contains pipe separators (from content.js multi extraction)
+  // Source 2: selection contains pipe separators (from content.js multi extraction)
   if (bet.selection && bet.selection.includes('|')) {
     const selections = bet.selection.split('|').map(s => s.trim()).filter(Boolean);
-    const markets = bet.multiMarkets ?? [];
+    // market field stores per-selection markets pipe-separated
+    const markets = bet.market && bet.market.includes('|')
+      ? bet.market.split('|').map(s => s.trim()).filter(Boolean)
+      : [];
     if (selections.length > 1) {
       return { isMulti: true, selCount: selections.length, selections, markets };
     }
@@ -98,12 +93,12 @@ export default function BetTable({ bets, working, onSetStatus, onDelete, onEdit 
             const { isMulti, selCount, selections, markets } = deriveMulti(bet);
 
             const eventDisplay = isMulti
-              ? multipleLabel(selCount)
+              ? (bet.event && !MULTI_HEADER_RE.test(bet.event) && bet.event.includes('|') ? multipleLabel(selCount) : (bet.event || multipleLabel(selCount)))
               : (bet.selection ?? bet.event ?? '—');
 
             const allSameMarket = isMulti && markets.length > 0 && markets.every(m => m === markets[0]);
             const marketDisplay = isMulti
-              ? (allSameMarket ? markets[0] : (bet.market ?? '—'))
+              ? (allSameMarket ? markets[0] : 'Mercados')
               : (bet.market ?? '—');
 
             return (
