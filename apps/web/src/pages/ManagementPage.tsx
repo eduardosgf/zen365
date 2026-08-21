@@ -130,18 +130,23 @@ export default function ManagementPage() {
           <h1 className="management-title">Gestão</h1>
           <p className="management-subtitle">Controle sua banca, exposição e risco.</p>
         </div>
-        <div className="management-period">
-          <span className="period-label">Período</span>
-          <div className="period-buttons">
-            {PERIOD_OPTIONS.map(opt => (
-              <button
-                key={opt.value}
-                className={`period-btn${m.period === opt.value ? ' active' : ''}`}
-                onClick={() => m.setPeriod(opt.value)}
-              >
-                {opt.label}
-              </button>
-            ))}
+        <div className="management-header-right">
+          <button className="btn-settings" onClick={() => setSettingsTab(true)} title="Configurações de gestão">
+            ⚙️
+          </button>
+          <div className="management-period">
+            <span className="period-label">Período</span>
+            <div className="period-buttons">
+              {PERIOD_OPTIONS.map(opt => (
+                <button
+                  key={opt.value}
+                  className={`period-btn${m.period === opt.value ? ' active' : ''}`}
+                  onClick={() => m.setPeriod(opt.value)}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
           </div>
         </div>
       </div>
@@ -380,24 +385,17 @@ export default function ManagementPage() {
         </div>
       </div>
 
-      <div className="management-section">
-        <div className="section-header">
-          <h2 className="section-title">Configuração</h2>
-          <button className="btn btn-ghost btn-sm" onClick={() => setSettingsTab(!settingsTab)}>
-            {settingsTab ? 'Fechar' : 'Editar'}
-          </button>
-        </div>
-        {settingsTab ? (
-          <SettingsForm settings={m.settings} onSave={m.saveSettings} />
-        ) : (
-          <div className="settings-summary">
-            <span>Stake padrão: {formatMoney(m.settings.defaultStake)}</span>
-            <span>Método: {m.settings.stakeMethod === 'fixed' ? 'Valor fixo' : `${m.settings.defaultStakePercent}% da banca`}</span>
-            {m.settings.maxStake && <span>Stake máxima: {formatMoney(m.settings.maxStake)}</span>}
-            {m.settings.maxExposurePercent && <span>Exposição máx: {m.settings.maxExposurePercent}%</span>}
+      {settingsTab && (
+        <div className="modal-overlay" onClick={() => setSettingsTab(false)}>
+          <div className="modal" onClick={e => e.stopPropagation()} style={{ maxWidth: 480 }}>
+            <div className="modal-header">
+              <h3>⚙️ Configurações de Gestão</h3>
+              <button className="btn-close" onClick={() => setSettingsTab(false)}>✕</button>
+            </div>
+            <SettingsForm settings={m.settings} onSave={async (s) => { await m.saveSettings(s); setSettingsTab(false); }} />
           </div>
-        )}
-      </div>
+        </div>
+      )}
 
       {modalBet && (
         <BetModal title={modalBet.event || 'Detalhes da aposta'} bets={[modalBet]} onClose={() => setModalBet(null)} />
