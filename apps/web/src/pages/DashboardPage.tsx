@@ -5,6 +5,7 @@ import { DEFAULT_MANAGEMENT_SETTINGS, calculateProfitForBets, calculateTotalStak
 import BetTable from '../components/BetTable';
 import Charts from '../components/Charts';
 import ConfirmModal from '../components/ConfirmModal';
+import EditBetModal from '../components/EditBetModal';
 import GearIcon from '../components/GearIcon';
 import ManualBetModal from '../components/ManualBetModal';
 import SiteSettings from '../components/SiteSettings';
@@ -41,6 +42,7 @@ export default function DashboardPage({ session }: { session: Session | null }) 
   const [showManualModal, setShowManualModal] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState<{ bet: Bet } | null>(null);
   const [confirmClearAll, setConfirmClearAll] = useState(false);
+  const [editBet, setEditBet] = useState<Bet | null>(null);
   const [showSiteSettings, setShowSiteSettings] = useState(false);
   const [mgmtSettings, setMgmtSettings] = useState<ManagementSettings>(DEFAULT_MANAGEMENT_SETTINGS);
 
@@ -436,7 +438,7 @@ export default function DashboardPage({ session }: { session: Session | null }) 
           <div className="empty">Carregando apostas…</div>
         </div>
       ) : (
-        <BetTable bets={filtered} working={working} onSetStatus={setStatus} onDelete={removeBet} />
+        <BetTable bets={filtered} working={working} onSetStatus={setStatus} onDelete={removeBet} onEdit={setEditBet} />
       )}
 
       {showManualModal && (
@@ -467,6 +469,8 @@ export default function DashboardPage({ session }: { session: Session | null }) 
       )}
 
       {showSiteSettings && <SiteSettings onClose={() => { setShowSiteSettings(false); void load(); }} />}
+
+      {editBet && <EditBetModal bet={editBet} onClose={() => setEditBet(null)} onSaved={() => { setEditBet(null); void load(); }} />}
     </div>
   );
 }

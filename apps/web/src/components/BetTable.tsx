@@ -8,13 +8,14 @@ interface Props {
   working: Set<string>;
   onSetStatus: (bet: Bet, status: BetStatus) => void;
   onDelete: (bet: Bet) => void;
+  onEdit: (bet: Bet) => void;
 }
 
 function StatusBadge({ status }: { status: BetStatus }) {
   return <span className={`badge ${status}`}>{statusLabel(status)}</span>;
 }
 
-export default function BetTable({ bets, working, onSetStatus, onDelete }: Props) {
+export default function BetTable({ bets, working, onSetStatus, onDelete, onEdit }: Props) {
   if (!bets.length) {
     return (
       <div className="table-wrap">
@@ -86,9 +87,12 @@ export default function BetTable({ bets, working, onSetStatus, onDelete }: Props
                        </option>
                       ))}
                    </select>
+                    <button className="btn btn-sm" disabled={busy} onClick={() => onEdit(bet)}>
+                      Editar
+                    </button>
                     <button className="btn btn-sm" disabled={busy} onClick={() => onDelete(bet)}>
                       Excluir
-                   </button>
+                    </button>
                  </div>
                </td>
              </tr>
