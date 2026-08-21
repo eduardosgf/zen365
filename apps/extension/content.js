@@ -589,13 +589,18 @@ async function extractOpenBetsOnce() {
         });
       }
 
-      // Times e mercados vêm dos participantes
+      // Para times: extrair direto do DOM de cada participante (sem fiber walk)
       participantEls.forEach((pEl) => {
-        const info = extractParticipantInfo(pEl);
-        if (info.team1 && info.team2) teams.push(`${info.team1} x ${info.team2}`);
-        else if (info.team1) teams.push(info.team1);
-        if (info.market) markets.push(info.market);
-        if (info.odds) combinedOdds *= info.odds;
+        const t1 = pEl.querySelector(SELECTORS.team1Label)?.textContent.trim() || null;
+        const t2 = pEl.querySelector(SELECTORS.team2Label)?.textContent.trim() || null;
+        if (t1 && t2) teams.push(`${t1} x ${t2}`);
+        const market = pEl.querySelector(SELECTORS.marketLabel)?.textContent.trim() || null;
+        if (market) markets.push(market);
+        const oddsEl = pEl.querySelector(SELECTORS.oddsLabel);
+        if (oddsEl) {
+          const o = Number.parseFloat((oddsEl.textContent || '').replace(',', '.'));
+          if (o) combinedOdds *= o;
+        }
       });
 
       // Fallback: se subheader não trouxe seleções, usar participant spans

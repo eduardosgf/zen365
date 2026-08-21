@@ -6,20 +6,23 @@ const TERMINAL_STATUSES: BetStatus[] = ['won', 'lost', 'void', 'cashout'];
 
 const MULTI_HEADER_RE = /^(dupla|tripla|múltiplas seleções|multipla)/i;
 
-function deriveMulti(bet: Bet): { isMulti: boolean; selCount: number; selections: string[]; markets: string[] } {
+function deriveMulti(bet: Bet): { isMulti: boolean; selCount: number; selections: string[]; markets: string[]; matches: string[] } {
   if (bet.isMultiple && bet.multiSelections && bet.multiSelections.length > 1) {
-    return { isMulti: true, selCount: bet.multiSelections.length, selections: bet.multiSelections, markets: bet.multiMarkets ?? [] };
+    const matches = bet.event && bet.event.includes('|') ? bet.event.split('|').map(s => s.trim()).filter(Boolean) : [];
+    return { isMulti: true, selCount: bet.multiSelections.length, selections: bet.multiSelections, markets: bet.multiMarkets ?? [], matches };
   }
   if (bet.selection && bet.selection.includes('|')) {
     const selections = bet.selection.split('|').map(s => s.trim()).filter(Boolean);
     const markets = bet.market && bet.market.includes('|')
       ? bet.market.split('|').map(s => s.trim()).filter(Boolean)
       : [];
+    // event field stores matches "team1 x team2 | team1 x team2" for multiples
+    const matches = bet.event && bet.event.includes('|') ? bet.event.split('|').map(s => s.trim()).filter(Boolean) : [];
     if (selections.length > 1) {
-      return { isMulti: true, selCount: selections.length, selections, markets };
+      return { isMulti: true, selCount: selections.length, selections, markets, matches };
     }
   }
-  return { isMulti: false, selCount: 0, selections: [], markets: [] };
+  return { isMulti: false, selCount: 0, selections: [], markets: [], matches: [] };
 }
 
 function multipleLabel(count: number) {
@@ -122,7 +125,7 @@ export default function BetTable({ bets, working, onSetStatus, onDelete, onEdit 
             const profitPos = bet.profit !== null && bet.profit > 0;
             const profitNeg = bet.profit !== null && bet.profit < 0;
 
-            const { isMulti, selCount, selections, markets } = deriveMulti(bet);
+            const { isMulti, selCount, selections, markets, matches } = deriveMulti(bet);
 
             const eventDisplay = isMulti
               ? (bet.event && !MULTI_HEADER_RE.test(bet.event) && bet.event.includes('|') ? multipleLabel(selCount) : (bet.event || multipleLabel(selCount)))
@@ -142,9 +145,9 @@ export default function BetTable({ bets, working, onSetStatus, onDelete, onEdit 
                   {isMulti ? (
                     <MultiTooltip
                       label="Times"
-                      items={selections}
-                      renderLine={(sel, i) => (
-                        <>{sel}{markets[i] && !allSameMarket ? <span className="multi-market"> — {markets[i]}</span> : null}</>
+                      items={matches.length ? matches : selections}
+                      renderLine={(item, i) => (
+                        <>{item}{markets[i] && !allSameMarket ? <span className="multi-market"> — {markets[i]}</span> : null}</>
                       )}
                     />
                   ) : (
@@ -155,9 +158,9 @@ export default function BetTable({ bets, working, onSetStatus, onDelete, onEdit 
                   {isMulti && !allSameMarket ? (
                     <MultiTooltip
                       label="Mercados"
-                      items={selections}
-                      renderLine={(sel, i) => (
-                        <>{sel}<br/><span className="multi-market">{markets[i] ?? bet.market ?? '—'}</span></>
+                      items={matches.length ? matches : selections}
+                      renderLine={(item, i) => (
+                        <>{item}<br/><span className="multi-market">{markets[i] ?? bet.market ?? '—'}</span></>
                       )}
                     />
                   ) : (
