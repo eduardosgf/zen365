@@ -425,3 +425,218 @@ export function normalizeBetForAnalysis(bet) {
     player,
   };
 }
+
+// ── Financial Management Functions ─────────────────────────────────────
+
+export const RISK_HEALTH = ['normal', 'attention', 'critical'];
+
+export function filterBetsByPeriod(bets, period) {
+  if (!bets || !bets.length) return [];
+  if (period === 'all' || !period) return bets;
+  const now = new Date();
+  let from;
+  if (period === 'today') {
+    from = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  } else if (period === '7days') {
+    from = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+  } else if (period === '30days') {
+    from = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+  } else if (period === 'month') {
+    from = new Date(now.getFullYear(), now.getMonth(), 1);
+  }
+  if (!from) return bets;
+  return bets.filter(b => new Date(b.timestamp) >= from);
+}
+
+export function calculateProfitForBets(bets) {
+  if (!bets || !bets.length) return 0;
+  return bets.reduce((sum, b) => sum + (b.profit ?? 0), 0);
+}
+
+export function calculateTotalStaked(bets) {
+  if (!bets || !bets.length) return 0;
+  return bets.reduce((sum, b) => sum + (b.stake || 0), 0);
+}
+
+export function calculateROI(bets) {
+  const totalStaked = calculateTotalStaked(bets);
+  if (totalStaked <= 0) return 0;
+  const profit = calculateProfitForBets(bets);
+  return (profit / totalStaked) * 100;
+}
+
+export function calculateExposure(openBets) {
+  if (!openBets || !openBets.length) return 0;
+  return openBets.reduce((sum, b) => sum + (b.stake || 0), 0);
+}
+
+export function calculateExposurePercent(exposure, bankroll) {
+  if (!bankroll || bankroll <= 0) return 0;
+  return (exposure / bankroll) * 100;
+}
+
+export function calculateDrawdown(bankrollHistory) {
+  if (!bankrollHistory || bankrollHistory.length === 0) {
+    return { current: 0, max: 0, peak: 0, trough: 0, daysInDrawdown: 0 };
+  }
+  let peak = bankrollHistory[0];
+  let maxDd = 0;
+  let currentDd = 0;
+  let trough = bankrollHistory[0];
+  let peakIdx = 0;
+  let daysInDrawdown = 0;
+  let maxDays = 0;
+
+  for (let i = 0; i < bankrollHistory.length; i++) {
+    const val = bankrollHistory[i];
+    if (val > peak) {
+      peak = val;
+      peakIdx = i;
+      if (daysInDrawdown > maxDays) maxDays = daysInDrawdown;
+      daysInDrawdown = 0;
+    }
+    const dd = peak > 0 ? ((val - peak) / peak) * 100 : 0;
+    if (dd < maxDd) maxDd = dd;
+    if (val < trough) trough = val;
+    currentDd = dd;
+    if (dd < 0) daysInDrawdown++;
+  }
+  if (daysInDrawdown > maxDays) maxDays = daysInDrawdown;
+
+  return {
+    current: currentDd,
+    max: maxDd,
+    peak,
+    trough,
+    daysInDrawdown: maxDays,
+  };
+}
+
+export function calculateAverageStake(bets) {
+  if (!bets || !bets.length) return 0;
+  const total = calculateTotalStaked(bets);
+  return total / bets.length;
+}
+
+export function calculateStakeStats(bets) {
+  if (!bets || !bets.length) {
+    return { average: 0, max: 0, min: 0, avgPercent: 0 };
+  }
+  const stakes = bets.map(b => b.stake || 0).filter(s => s > 0);
+  if (!stakes.length) return { average: 0, max: 0, min: 0, avgPercent: 0 };
+  const total = stakes.reduce((a, b) => a + b, 0);
+  return {
+    average: total / stakes.length,
+    max: Math.max(...stakes),
+    min: Math.min(...stakes),
+    avgPercent: 0,
+  };
+}
+
+export function buildBankrollHistory(bets, initialBalance) {
+  if (!bets || !bets.length) return initialBalance ? [initialBalance] : [];
+  const sorted = [...bets].sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
+  let running = initialBalance || 0;
+  const history = initialBalance ? [running] : [];
+  for (const bet of sorted) {
+    if (bet.profit != null) {
+      running += bet.profit;
+      history.push(running);
+    }
+  }
+  return history;
+}
+
+export function buildBankrollTimeline(bets, initialBalance) {
+  if (!bets || !bets.length) return initialBalance ? [{ date: null, value: initialBalance }] : [];
+  const sorted = [...bets].sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
+  let running = initialBalance || 0;
+  const timeline = initialBalance ? [{ date: null, value: running }] : [];
+  for (const bet of sorted) {
+    if (bet.profit != null) {
+      running += bet.profit;
+      timeline.push({ date: bet.timestamp, value: running });
+    }
+  }
+  return timeline;
+}
+
+export function calculatePeriodPerformance(bets, period) {
+  const filtered = filterBetsByPeriod(bets, period);
+  const resolved = filtered.filter(b => b.status !== 'pending');
+  return {
+    profit: calculateProfitForBets(resolved),
+    totalStaked: calculateTotalStaked(resolved),
+    roi: calculateROI(resolved),
+    totalBets: resolved.length,
+  };
+}
+
+export function calculateRiskStatus(bets, openBets, bankroll, limits) {
+  const exposure = calculateExposure(openBets);
+  const exposurePct = calculateExposurePercent(exposure, bankroll);
+  const avgStake = calculateAverageStake(bets);
+  const avgStakePct = bankroll > 0 ? (avgStake / bankroll) * 100 : 0;
+  const dd = calculateDrawdown(buildBankrollHistory(bets, bankroll));
+  const ddPct = Math.abs(dd.current);
+
+  let status = 'normal';
+  const alerts = [];
+
+  if (limits) {
+    if (limits.maxExposurePercent && exposurePct >= limits.maxExposurePercent) {
+      status = 'critical';
+      alerts.push(`Exposição em ${exposurePct.toFixed(1)}% da banca. Limite: ${limits.maxExposurePercent}%.`);
+    } else if (limits.maxExposurePercent && exposurePct >= limits.maxExposurePercent * 0.8) {
+      if (status !== 'critical') status = 'attention';
+      alerts.push(`Exposição em ${exposurePct.toFixed(1)}% da banca. Próximo do limite (${limits.maxExposurePercent}%).`);
+    }
+
+    if (limits.maxStake && bets.some(b => b.stake > limits.maxStake)) {
+      status = 'critical';
+      alerts.push('Uma aposta ultrapassou sua stake máxima configurada.');
+    }
+
+    if (limits.maxDrawdownPercent && ddPct >= limits.maxDrawdownPercent) {
+      status = 'critical';
+      alerts.push(`Drawdown atual (${ddPct.toFixed(1)}%) ultrapassou o limite (${limits.maxDrawdownPercent}%).`);
+    } else if (limits.maxDrawdownPercent && ddPct >= limits.maxDrawdownPercent * 0.8) {
+      if (status !== 'critical') status = 'attention';
+      alerts.push(`Drawdown atual (${ddPct.toFixed(1)}%) próximo do limite (${limits.maxDrawdownPercent}%).`);
+    }
+
+    const dayProfit = calculatePeriodPerformance(bets, 'today').profit;
+    if (limits.dailyLossLimit && dayProfit < 0 && Math.abs(dayProfit) >= limits.dailyLossLimit) {
+      status = 'critical';
+      alerts.push(`Limite de perda diária atingido: ${Math.abs(dayProfit).toFixed(2)}.`);
+    } else if (limits.dailyLossLimit && dayProfit < 0 && Math.abs(dayProfit) >= limits.dailyLossLimit * 0.8) {
+      if (status !== 'critical') status = 'attention';
+      alerts.push(`Perda diária (${Math.abs(dayProfit).toFixed(2)}) próxima do limite (${limits.dailyLossLimit}).`);
+    }
+
+    const weekProfit = calculatePeriodPerformance(bets, '7days').profit;
+    if (limits.weeklyLossLimit && weekProfit < 0 && Math.abs(weekProfit) >= limits.weeklyLossLimit) {
+      status = 'critical';
+      alerts.push(`Limite de perda semanal atingido: ${Math.abs(weekProfit).toFixed(2)}.`);
+    } else if (limits.weeklyLossLimit && weekProfit < 0 && Math.abs(weekProfit) >= limits.weeklyLossLimit * 0.8) {
+      if (status !== 'critical') status = 'attention';
+      alerts.push(`Perda semanal (${Math.abs(weekProfit).toFixed(2)}) próxima do limite (${limits.weeklyLossLimit}).`);
+    }
+  }
+
+  return { status, alerts, exposurePct, avgStakePct, ddPct };
+}
+
+export const DEFAULT_MANAGEMENT_SETTINGS = {
+  defaultStake: 50,
+  stakeMethod: 'fixed',
+  defaultStakePercent: 1,
+  dailyLossLimit: 200,
+  weeklyLossLimit: 500,
+  maxStake: 200,
+  maxExposurePercent: 10,
+  maxDrawdownPercent: 15,
+  alertThreshold50: true,
+  alertThreshold80: true,
+  alertThreshold100: true,
+};

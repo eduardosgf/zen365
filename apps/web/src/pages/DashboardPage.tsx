@@ -253,6 +253,7 @@ export default function DashboardPage({ session }: { session: Session | null }) 
         <nav className="topbar-nav">
           <a href="/dashboard" className="topbar-nav-link active">Dashboard</a>
           <a href="/analysis" className="topbar-nav-link">Análise</a>
+          <a href="/gestao" className="topbar-nav-link">Gestão</a>
         </nav>
         <div className="topbar-actions">
           <ThemeToggle />

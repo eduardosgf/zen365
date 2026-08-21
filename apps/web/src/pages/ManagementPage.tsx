@@ -1,0 +1,514 @@
+import { useState } from 'react';
+import {
+  formatMoney,
+} from '../lib/format';
+import { useManagement } from '../hooks/useManagement';
+import type { ManagementPeriod, ManagementSettings } from '@zen365/domain';
+import ThemeToggle from '../components/ThemeToggle';
+import BetModal from '../components/analysis/BetModal';
+
+const APP_NAME = import.meta.env.VITE_APP_NAME || 'Zen365';
+
+const PERIOD_OPTIONS: { value: ManagementPeriod; label: string }[] = [
+  { value: 'today', label: 'Hoje' },
+  { value: '7days', label: '7 dias' },
+  { value: '30days', label: '30 dias' },
+  { value: 'month', label: 'Este mês' },
+  { value: 'all', label: 'Tudo' },
+];
+
+export default function ManagementPage() {
+  const m = useManagement();
+  const [settingsTab, setSettingsTab] = useState(false);
+  const [modalBet, setModalBet] = useState<any>(null);
+
+  if (m.loading) {
+    return (
+      <div className="container">
+        <header className="topbar">
+          <div className="brand"><img src="/logo.png" alt="Zen365" className="brand-logo" />{APP_NAME}</div>
+          <nav className="topbar-nav">
+            <a href="/dashboard" className="topbar-nav-link">Dashboard</a>
+            <a href="/analysis" className="topbar-nav-link">Análise</a>
+            <a href="/gestao" className="topbar-nav-link active">Gestão</a>
+          </nav>
+          <div className="topbar-actions"><ThemeToggle /></div>
+        </header>
+        <div className="management-loading">
+          <div className="card-skeleton" /><div className="card-skeleton" /><div className="card-skeleton" /><div className="card-skeleton" />
+          <div className="chart-skeleton" />
+        </div>
+      </div>
+    );
+  }
+
+  if (m.error && !m.bets.length) {
+    return (
+      <div className="container">
+        <header className="topbar">
+          <div className="brand"><img src="/logo.png" alt="Zen365" className="brand-logo" />{APP_NAME}</div>
+          <nav className="topbar-nav">
+            <a href="/dashboard" className="topbar-nav-link">Dashboard</a>
+            <a href="/analysis" className="topbar-nav-link">Análise</a>
+            <a href="/gestao" className="topbar-nav-link active">Gestão</a>
+          </nav>
+          <div className="topbar-actions"><ThemeToggle /></div>
+        </header>
+        <div className="empty">{m.error}</div>
+      </div>
+    );
+  }
+
+  if (!m.bets.length) {
+    return (
+      <div className="container">
+        <header className="topbar">
+          <div className="brand"><img src="/logo.png" alt="Zen365" className="brand-logo" />{APP_NAME}</div>
+          <nav className="topbar-nav">
+            <a href="/dashboard" className="topbar-nav-link">Dashboard</a>
+            <a href="/analysis" className="topbar-nav-link">Análise</a>
+            <a href="/gestao" className="topbar-nav-link active">Gestão</a>
+          </nav>
+          <div className="topbar-actions"><ThemeToggle /></div>
+        </header>
+        <div className="empty">Ainda não há dados suficientes para mostrar sua gestão de banca.</div>
+      </div>
+    );
+  }
+
+  const previousPeriodProfit = m.period !== 'all'
+    ? (() => {
+        const allResolved = m.bets.filter(b => b.status !== 'pending');
+        const now = new Date();
+        let prevFrom: Date | undefined;
+        let prevTo: Date | undefined;
+        if (m.period === 'today') {
+          prevTo = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+          prevFrom = new Date(prevTo.getTime() - 24 * 60 * 60 * 1000);
+        } else if (m.period === '7days') {
+          prevTo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+          prevFrom = new Date(prevTo.getTime() - 7 * 24 * 60 * 60 * 1000);
+        } else if (m.period === '30days') {
+          prevTo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+          prevFrom = new Date(prevTo.getTime() - 30 * 24 * 60 * 60 * 1000);
+        } else if (m.period === 'month') {
+          prevTo = new Date(now.getFullYear(), now.getMonth(), 1);
+          prevFrom = new Date(prevTo.getFullYear(), prevTo.getMonth(), 1);
+        }
+        if (!prevFrom || !prevTo) return null;
+        const prev = allResolved.filter(b => {
+          const d = new Date(b.timestamp);
+          return d >= prevFrom! && d < prevTo!;
+        });
+        return prev.reduce((s, b) => s + (b.profit ?? 0), 0);
+      })()
+    : null;
+
+  const profitChangePct = previousPeriodProfit != null && previousPeriodProfit !== 0
+    ? ((m.periodPerformance.profit - previousPeriodProfit) / Math.abs(previousPeriodProfit)) * 100
+    : null;
+
+  const healthLabel = m.riskStatus.status === 'normal' ? 'Normal' : m.riskStatus.status === 'attention' ? 'Atenção' : 'Crítico';
+  const healthEmoji = m.riskStatus.status === 'normal' ? '🟢' : m.riskStatus.status === 'attention' ? '🟡' : '🔴';
+
+  return (
+    <div className="container">
+      <header className="topbar">
+        <div className="brand"><img src="/logo.png" alt="Zen365" className="brand-logo" />{APP_NAME}</div>
+        <nav className="topbar-nav">
+          <a href="/dashboard" className="topbar-nav-link">Dashboard</a>
+          <a href="/analysis" className="topbar-nav-link">Análise</a>
+          <a href="/gestao" className="topbar-nav-link active">Gestão</a>
+        </nav>
+        <div className="topbar-actions">
+          <ThemeToggle />
+        </div>
+      </header>
+
+      <div className="management-header">
+        <div>
+          <h1 className="management-title">Gestão</h1>
+          <p className="management-subtitle">Controle sua banca, exposição e risco.</p>
+        </div>
+        <div className="management-period">
+          <span className="period-label">Período</span>
+          <div className="period-buttons">
+            {PERIOD_OPTIONS.map(opt => (
+              <button
+                key={opt.value}
+                className={`period-btn${m.period === opt.value ? ' active' : ''}`}
+                onClick={() => m.setPeriod(opt.value)}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {m.riskStatus.alerts.length > 0 && (
+        <div className="management-alerts">
+          {m.riskStatus.alerts.map((alert, i) => (
+            <div key={i} className={`alert alert-${m.riskStatus.status}`}>⚠️ {alert}</div>
+          ))}
+        </div>
+      )}
+
+      <div className="management-cards">
+        <div className="mgmt-card">
+          <div className="mgmt-card-label">Banca atual</div>
+          <div className="mgmt-card-value">{formatMoney(m.bankroll || m.currentBalance)}</div>
+          <div className="mgmt-card-sub">
+            {m.profit >= 0 ? '+' : ''}{formatMoney(m.profit)} desde o início
+          </div>
+        </div>
+        <div className="mgmt-card">
+          <div className="mgmt-card-label">Lucro</div>
+          <div className="mgmt-card-value" style={{ color: m.profit > 0 ? 'var(--won)' : m.profit < 0 ? 'var(--lost)' : 'var(--text)' }}>
+            {m.profit >= 0 ? '+' : ''}{formatMoney(m.profit)}
+          </div>
+          {profitChangePct != null && (
+            <div className="mgmt-card-sub" style={{ color: profitChangePct >= 0 ? 'var(--won)' : 'var(--lost)' }}>
+              {profitChangePct >= 0 ? '↑' : '↓'} {Math.abs(profitChangePct).toFixed(1)}% vs período anterior
+            </div>
+          )}
+        </div>
+        <div className="mgmt-card">
+          <div className="mgmt-card-label">ROI</div>
+          <div className="mgmt-card-value" style={{ color: m.roi > 0 ? 'var(--won)' : m.roi < 0 ? 'var(--lost)' : 'var(--text)' }}>
+            {m.roi >= 0 ? '+' : ''}{m.roi.toFixed(1)}%
+          </div>
+          <div className="mgmt-card-sub">{formatMoney(m.totalStaked)} apostados</div>
+        </div>
+        <div className="mgmt-card">
+          <div className="mgmt-card-label">Drawdown</div>
+          <div className="mgmt-card-value" style={{ color: 'var(--lost)' }}>
+            {m.drawdown.current.toFixed(1)}%
+          </div>
+          <div className="mgmt-card-sub">Maior: {m.drawdown.max.toFixed(1)}%</div>
+        </div>
+      </div>
+
+      <div className="management-health">
+        <div className="health-card">
+          <div className="health-status">
+            <span className="health-emoji">{healthEmoji}</span>
+            <span className="health-label">{healthLabel}</span>
+          </div>
+          <div className="health-items">
+            <div className="health-item">
+              <span>Exposição atual</span>
+              <strong>{m.exposurePct.toFixed(1)}%</strong>
+            </div>
+            <div className="health-item">
+              <span>Stake média</span>
+              <strong>{m.stakeStats.avgPercent.toFixed(2)}%</strong>
+            </div>
+            <div className="health-item">
+              <span>Drawdown</span>
+              <strong>{Math.abs(m.drawdown.current).toFixed(1)}%</strong>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div className="management-section">
+        <h2 className="section-title">Evolução da banca</h2>
+        <div className="bankroll-chart-container">
+          {m.bankrollTimeline.length > 1 ? (
+            <div className="bankroll-chart-simple">
+              <svg viewBox={`0 0 ${Math.max(m.bankrollTimeline.length * 40, 400)} 200`} className="bankroll-svg">
+                {(() => {
+                  const values = m.bankrollTimeline.map(t => t.value);
+                  const min = Math.min(...values);
+                  const max = Math.max(...values);
+                  const range = max - min || 1;
+                  const pad = 20;
+                  const w = Math.max(m.bankrollTimeline.length * 40, 400);
+                  const h = 200;
+                  const points = m.bankrollTimeline.map((t, i) => {
+                    const x = pad + (i / (m.bankrollTimeline.length - 1)) * (w - pad * 2);
+                    const y = pad + (1 - (t.value - min) / range) * (h - pad * 2);
+                    return `${x},${y}`;
+                  });
+                  return (
+                    <>
+                      <polyline
+                        fill="none"
+                        stroke="var(--accent)"
+                        strokeWidth="2"
+                        points={points.join(' ')}
+                      />
+                      {m.bankrollTimeline.map((t, i) => {
+                        const x = pad + (i / (m.bankrollTimeline.length - 1)) * (w - pad * 2);
+                        const y = pad + (1 - (t.value - min) / range) * (h - pad * 2);
+                        return (
+                          <circle key={i} cx={x} cy={y} r="3" fill="var(--accent)" />
+                        );
+                      })}
+                    </>
+                  );
+                })()}
+              </svg>
+            </div>
+          ) : (
+            <div className="empty" style={{ padding: '40px 0' }}>Dados insuficientes para gráfico de evolução.</div>
+          )}
+        </div>
+      </div>
+
+      <div className="management-section">
+        <h2 className="section-title">Exposição atual</h2>
+        <div className="exposure-summary">
+          <div className="exposure-stat">
+            <span>Exposição</span>
+            <strong>{formatMoney(m.exposure)}</strong>
+          </div>
+          <div className="exposure-stat">
+            <span>% da banca</span>
+            <strong>{m.exposurePct.toFixed(1)}%</strong>
+          </div>
+          <div className="exposure-stat">
+            <span>Apostas abertas</span>
+            <strong>{m.openBets.length}</strong>
+          </div>
+        </div>
+        {m.openBets.length > 0 ? (
+          <div className="table-wrap">
+            <table className="table">
+              <thead>
+                <tr>
+                  <th>Evento</th>
+                  <th>Mercado</th>
+                  <th>Odd</th>
+                  <th>Apostado</th>
+                  <th>Possível retorno</th>
+                </tr>
+              </thead>
+              <tbody>
+                {[...m.openBets].sort((a, b) => b.stake - a.stake).map(bet => (
+                  <tr key={bet.id} className="clickable" onClick={() => setModalBet(bet)}>
+                    <td>{bet.event || bet.selection || '--'}</td>
+                    <td>{bet.market || '--'}</td>
+                    <td>{bet.odds?.toFixed(2) || '--'}</td>
+                    <td>{formatMoney(bet.stake)}</td>
+                    <td>{formatMoney(bet.potentialReturn)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <div className="empty">Nenhuma aposta em aberto.</div>
+        )}
+      </div>
+
+      <div className="management-grid">
+        <div className="management-section">
+          <h2 className="section-title">Gestão de Stake</h2>
+          <div className="stake-grid">
+            <div className="stake-item">
+              <span>Stake média</span>
+              <strong>{formatMoney(m.stakeStats.average)}</strong>
+            </div>
+            <div className="stake-item">
+              <span>Stake máxima</span>
+              <strong>{formatMoney(m.stakeStats.max)}</strong>
+            </div>
+            <div className="stake-item">
+              <span>Stake mínima</span>
+              <strong>{formatMoney(m.stakeStats.min)}</strong>
+            </div>
+            <div className="stake-item">
+              <span>Stake média (% da banca)</span>
+              <strong>{m.stakeStats.avgPercent.toFixed(2)}%</strong>
+            </div>
+          </div>
+        </div>
+
+        <div className="management-section">
+          <h2 className="section-title">Drawdown</h2>
+          <div className="stake-grid">
+            <div className="stake-item">
+              <span>Atual</span>
+              <strong style={{ color: 'var(--lost)' }}>{m.drawdown.current.toFixed(1)}%</strong>
+            </div>
+            <div className="stake-item">
+              <span>Maior</span>
+              <strong style={{ color: 'var(--lost)' }}>{m.drawdown.max.toFixed(1)}%</strong>
+            </div>
+            <div className="stake-item">
+              <span>Pico da banca</span>
+              <strong>{formatMoney(m.drawdown.peak)}</strong>
+            </div>
+            <div className="stake-item">
+              <span>Fundo</span>
+              <strong>{formatMoney(m.drawdown.trough)}</strong>
+            </div>
+            <div className="stake-item">
+              <span>Dias em drawdown</span>
+              <strong>{m.drawdown.daysInDrawdown}</strong>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div className="management-section">
+        <h2 className="section-title">Performance</h2>
+        <div className="performance-grid">
+          {(['today', '7days', '30days', 'all'] as ManagementPeriod[]).map(per => {
+            const pp = m.periodPerformance;
+            const label = per === 'today' ? 'Hoje' : per === '7days' ? '7 dias' : per === '30days' ? '30 dias' : 'Total';
+            const display = per === m.period ? pp : null;
+            return (
+              <div key={per} className={`performance-card${per === m.period ? ' active' : ''}`}>
+                <div className="perf-label">{label}</div>
+                {display ? (
+                  <>
+                    <div className="perf-profit" style={{ color: display.profit >= 0 ? 'var(--won)' : 'var(--lost)' }}>
+                      {display.profit >= 0 ? '+' : ''}{formatMoney(display.profit)}
+                    </div>
+                    <div className="perf-roi">{display.roi.toFixed(1)}%</div>
+                    <div className="perf-staked">{formatMoney(display.totalStaked)} apostados</div>
+                  </>
+                ) : (
+                  <div className="perf-empty">--</div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      <div className="management-section">
+        <div className="section-header">
+          <h2 className="section-title">Configuração</h2>
+          <button className="btn btn-ghost btn-sm" onClick={() => setSettingsTab(!settingsTab)}>
+            {settingsTab ? 'Fechar' : 'Editar'}
+          </button>
+        </div>
+        {settingsTab ? (
+          <SettingsForm settings={m.settings} onSave={m.saveSettings} />
+        ) : (
+          <div className="settings-summary">
+            <span>Stake padrão: {formatMoney(m.settings.defaultStake)}</span>
+            <span>Método: {m.settings.stakeMethod === 'fixed' ? 'Valor fixo' : `${m.settings.defaultStakePercent}% da banca`}</span>
+            {m.settings.maxStake && <span>Stake máxima: {formatMoney(m.settings.maxStake)}</span>}
+            {m.settings.maxExposurePercent && <span>Exposição máx: {m.settings.maxExposurePercent}%</span>}
+          </div>
+        )}
+      </div>
+
+      {modalBet && (
+        <BetModal title={modalBet.event || 'Detalhes da aposta'} bets={[modalBet]} onClose={() => setModalBet(null)} />
+      )}
+    </div>
+  );
+}
+
+function SettingsForm({ settings, onSave }: { settings: ManagementSettings; onSave: (s: Partial<ManagementSettings>) => Promise<void> }) {
+  const [form, setForm] = useState({ ...settings });
+  const [saving, setSaving] = useState(false);
+
+  const handleSave = async () => {
+    setSaving(true);
+    await onSave(form);
+    setSaving(false);
+  };
+
+  return (
+    <div className="settings-form">
+      <div className="form-row">
+        <label>Stake padrão</label>
+        <input
+          type="number"
+          className="form-input"
+          value={form.defaultStake}
+          onChange={e => setForm(f => ({ ...f, defaultStake: Number(e.target.value) }))}
+          placeholder="R$ 50,00"
+        />
+      </div>
+      <div className="form-row">
+        <label>Método</label>
+        <select
+          className="form-input"
+          value={form.stakeMethod}
+          onChange={e => setForm(f => ({ ...f, stakeMethod: e.target.value as any }))}
+        >
+          <option value="fixed">Valor fixo</option>
+          <option value="percent">Percentual da banca</option>
+        </select>
+      </div>
+      {form.stakeMethod === 'percent' && (
+        <div className="form-row">
+          <label>Percentual</label>
+          <input
+            type="number"
+            className="form-input"
+            value={form.defaultStakePercent}
+            onChange={e => setForm(f => ({ ...f, defaultStakePercent: Number(e.target.value) }))}
+            step="0.1"
+            placeholder="1,00%"
+          />
+        </div>
+      )}
+      <div className="form-row">
+        <label>Limite de perda diária</label>
+        <input
+          type="number"
+          className="form-input"
+          value={form.dailyLossLimit ?? ''}
+          onChange={e => setForm(f => ({ ...f, dailyLossLimit: e.target.value ? Number(e.target.value) : null }))}
+          placeholder="R$ 200,00"
+        />
+      </div>
+      <div className="form-row">
+        <label>Limite de perda semanal</label>
+        <input
+          type="number"
+          className="form-input"
+          value={form.weeklyLossLimit ?? ''}
+          onChange={e => setForm(f => ({ ...f, weeklyLossLimit: e.target.value ? Number(e.target.value) : null }))}
+          placeholder="R$ 500,00"
+        />
+      </div>
+      <div className="form-row">
+        <label>Stake máxima</label>
+        <input
+          type="number"
+          className="form-input"
+          value={form.maxStake ?? ''}
+          onChange={e => setForm(f => ({ ...f, maxStake: e.target.value ? Number(e.target.value) : null }))}
+          placeholder="R$ 200,00"
+        />
+      </div>
+      <div className="form-row">
+        <label>Exposição máxima (%)</label>
+        <input
+          type="number"
+          className="form-input"
+          value={form.maxExposurePercent ?? ''}
+          onChange={e => setForm(f => ({ ...f, maxExposurePercent: e.target.value ? Number(e.target.value) : null }))}
+          step="0.1"
+          placeholder="10%"
+        />
+      </div>
+      <div className="form-row">
+        <label>Drawdown máximo (%)</label>
+        <input
+          type="number"
+          className="form-input"
+          value={form.maxDrawdownPercent ?? ''}
+          onChange={e => setForm(f => ({ ...f, maxDrawdownPercent: e.target.value ? Number(e.target.value) : null }))}
+          step="0.1"
+          placeholder="15%"
+        />
+      </div>
+      <div className="form-actions">
+        <button className="btn btn-ghost" onClick={handleSave} disabled={saving}>
+          {saving ? 'Salvando…' : 'Salvar'}
+        </button>
+      </div>
+    </div>
+  );
+}

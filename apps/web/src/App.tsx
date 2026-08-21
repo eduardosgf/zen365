@@ -7,6 +7,7 @@ import SignupPage from './pages/SignupPage';
 import AuthCallbackPage from './pages/AuthCallbackPage';
 import DashboardPage from './pages/DashboardPage';
 import AnalysisPage from './pages/AnalysisPage';
+import ManagementPage from './pages/ManagementPage';
 import { useTheme } from './hooks/useTheme';
 
 function useSession() {
@@ -68,6 +69,14 @@ export default function App() {
         element={
           <RequireAuth session={session}>
             <AnalysisPage session={session} />
+          </RequireAuth>
+        }
+      />
+      <Route
+        path="/gestao"
+        element={
+          <RequireAuth session={session}>
+            <ManagementPage />
           </RequireAuth>
         }
       />

@@ -1150,3 +1150,345 @@ tbody tr:last-child td {
     min-width: 140px;
   }
 }
+
+/* ── Management page ─────────────────────────────────────────────────── */
+.management-loading {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 16px;
+}
+.card-skeleton {
+  height: 100px;
+  border-radius: var(--radius-md);
+  background: linear-gradient(90deg, var(--card) 25%, var(--border) 50%, var(--card) 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.5s infinite;
+}
+.chart-skeleton {
+  grid-column: 1 / -1;
+  height: 280px;
+  border-radius: var(--radius-md);
+  background: linear-gradient(90deg, var(--card) 25%, var(--border) 50%, var(--card) 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.5s infinite;
+}
+@keyframes shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+.management-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 24px;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.management-title {
+  font-size: 22px;
+  font-weight: 600;
+  margin: 0;
+}
+.management-subtitle {
+  font-size: 14px;
+  color: var(--muted);
+  margin: 4px 0 0;
+}
+.management-period {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.period-label {
+  font-size: 13px;
+  color: var(--muted);
+  font-weight: 500;
+}
+.period-buttons {
+  display: flex;
+  gap: 4px;
+  background: var(--card);
+  border-radius: var(--radius-sm);
+  padding: 3px;
+}
+.period-btn {
+  font-size: 12px;
+  padding: 5px 12px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  font-family: inherit;
+  font-weight: 500;
+  transition: all 0.15s;
+}
+.period-btn:hover {
+  color: var(--text);
+}
+.period-btn.active {
+  background: var(--accent);
+  color: #fff;
+}
+
+.management-alerts {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 20px;
+}
+.alert {
+  padding: 12px 16px;
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+  font-weight: 500;
+}
+.alert-normal { background: rgba(52, 199, 89, 0.1); color: #34c759; }
+.alert-attention { background: rgba(255, 204, 0, 0.1); color: #ffcc00; }
+.alert-critical { background: rgba(255, 59, 48, 0.1); color: var(--lost); }
+
+.management-cards {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 16px;
+  margin-bottom: 24px;
+}
+.mgmt-card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 20px;
+}
+.mgmt-card-label {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  margin-bottom: 8px;
+}
+.mgmt-card-value {
+  font-size: 24px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.mgmt-card-sub {
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 6px;
+}
+
+.management-health {
+  margin-bottom: 24px;
+}
+.health-card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 20px;
+}
+.health-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+.health-emoji {
+  font-size: 20px;
+}
+.health-label {
+  font-size: 16px;
+  font-weight: 600;
+}
+.health-items {
+  display: flex;
+  gap: 32px;
+}
+.health-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.health-item span {
+  font-size: 12px;
+  color: var(--muted);
+}
+.health-item strong {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.management-section {
+  margin-bottom: 24px;
+}
+.section-title {
+  font-size: 15px;
+  font-weight: 600;
+  margin: 0 0 12px;
+}
+.section-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+}
+.section-header .section-title {
+  margin: 0;
+}
+
+.bankroll-chart-container {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 16px;
+  overflow-x: auto;
+}
+.bankroll-svg {
+  width: 100%;
+  min-height: 180px;
+}
+
+.exposure-summary {
+  display: flex;
+  gap: 32px;
+  margin-bottom: 16px;
+}
+.exposure-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.exposure-stat span {
+  font-size: 12px;
+  color: var(--muted);
+}
+.exposure-stat strong {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.management-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+}
+
+.stake-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+.stake-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.stake-item span {
+  font-size: 12px;
+  color: var(--muted);
+}
+.stake-item strong {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.performance-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+}
+.performance-card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 16px;
+  text-align: center;
+}
+.performance-card.active {
+  border-color: var(--accent);
+}
+.perf-label {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  margin-bottom: 8px;
+}
+.perf-profit {
+  font-size: 18px;
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+.perf-roi {
+  font-size: 13px;
+  color: var(--muted);
+  margin-bottom: 4px;
+}
+.perf-staked {
+  font-size: 11px;
+  color: var(--muted);
+}
+.perf-empty {
+  font-size: 18px;
+  color: var(--border);
+  padding: 16px 0;
+}
+
+.settings-summary {
+  display: flex;
+  gap: 24px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.settings-form {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.table.clickable tr {
+  cursor: pointer;
+}
+
+@media (max-width: 900px) {
+  .management-cards {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .management-grid {
+    grid-template-columns: 1fr;
+  }
+  .performance-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .management-header {
+    flex-direction: column;
+  }
+}
+@media (max-width: 600px) {
+  .management-cards {
+    grid-template-columns: 1fr;
+  }
+  .performance-grid {
+    grid-template-columns: 1fr;
+  }
+  .health-items {
+    flex-direction: column;
+    gap: 12px;
+  }
+  .exposure-summary {
+    flex-direction: column;
+    gap: 12px;
+  }
+  .stake-grid {
+    grid-template-columns: 1fr;
+  }
+  .period-buttons {
+    flex-wrap: wrap;
+  }
+}

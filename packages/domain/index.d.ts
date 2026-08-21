@@ -190,3 +190,74 @@ export function detectPlayer(bet: Bet): string | null;
 export function detectMarketType(bet: Bet): 'player' | 'match';
 export function detectEvent(bet: Bet): string;
 export function normalizeBetForAnalysis(bet: Bet): NormalizedBet;
+
+// ── Financial Management ───────────────────────────────────────────────
+
+export type RiskHealth = 'normal' | 'attention' | 'critical';
+export type ManagementPeriod = 'all' | 'today' | '7days' | '30days' | 'month';
+export type StakeMethod = 'fixed' | 'percent';
+
+export interface ManagementSettings {
+  defaultStake: number;
+  stakeMethod: StakeMethod;
+  defaultStakePercent: number;
+  dailyLossLimit: number | null;
+  weeklyLossLimit: number | null;
+  maxStake: number | null;
+  maxExposurePercent: number | null;
+  maxDrawdownPercent: number | null;
+  alertThreshold50: boolean;
+  alertThreshold80: boolean;
+  alertThreshold100: boolean;
+}
+
+export interface DrawdownResult {
+  current: number;
+  max: number;
+  peak: number;
+  trough: number;
+  daysInDrawdown: number;
+}
+
+export interface StakeStats {
+  average: number;
+  max: number;
+  min: number;
+  avgPercent: number;
+}
+
+export interface PeriodPerformance {
+  profit: number;
+  totalStaked: number;
+  roi: number;
+  totalBets: number;
+}
+
+export interface RiskStatusResult {
+  status: RiskHealth;
+  alerts: string[];
+  exposurePct: number;
+  avgStakePct: number;
+  ddPct: number;
+}
+
+export interface BankrollPoint {
+  date: string | null;
+  value: number;
+}
+
+export const DEFAULT_MANAGEMENT_SETTINGS: ManagementSettings;
+
+export function filterBetsByPeriod(bets: Bet[], period: ManagementPeriod): Bet[];
+export function calculateProfitForBets(bets: Bet[]): number;
+export function calculateTotalStaked(bets: Bet[]): number;
+export function calculateROI(bets: Bet[]): number;
+export function calculateExposure(openBets: Bet[]): number;
+export function calculateExposurePercent(exposure: number, bankroll: number): number;
+export function calculateDrawdown(bankrollHistory: number[]): DrawdownResult;
+export function calculateAverageStake(bets: Bet[]): number;
+export function calculateStakeStats(bets: Bet[]): StakeStats;
+export function buildBankrollHistory(bets: Bet[], initialBalance?: number): number[];
+export function buildBankrollTimeline(bets: Bet[], initialBalance?: number): BankrollPoint[];
+export function calculatePeriodPerformance(bets: Bet[], period: ManagementPeriod): PeriodPerformance;
+export function calculateRiskStatus(bets: Bet[], openBets: Bet[], bankroll: number, limits: Partial<ManagementSettings> | null): RiskStatusResult;
