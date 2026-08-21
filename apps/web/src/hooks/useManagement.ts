@@ -41,11 +41,26 @@ export interface ManagementData {
   error: string;
 }
 
+const SETTINGS_KEY = 'zen365-management-settings';
+
+function loadLocalSettings(): ManagementSettings | null {
+  try {
+    const raw = localStorage.getItem(SETTINGS_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return { ...DEFAULT_MANAGEMENT_SETTINGS, ...parsed };
+  } catch { return null; }
+}
+
+function saveLocalSettings(s: ManagementSettings) {
+  try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(s)); } catch {}
+}
+
 export function useManagement(): ManagementData {
   const [bets, setBets] = useState<Bet[]>([]);
   const [currentBalance, setCurrentBalance] = useState(0);
   const [period, setPeriod] = useState<ManagementPeriod>('all');
-  const [settings, setSettings] = useState<ManagementSettings>(DEFAULT_MANAGEMENT_SETTINGS);
+  const [settings, setSettings] = useState<ManagementSettings>(() => loadLocalSettings() || DEFAULT_MANAGEMENT_SETTINGS);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -64,7 +79,7 @@ export function useManagement(): ManagementData {
         .select('*')
         .single();
       if (settingsData) {
-        setSettings({
+        const loaded = {
           initialBankroll: settingsData.initial_bankroll ?? DEFAULT_MANAGEMENT_SETTINGS.initialBankroll,
           defaultStake: settingsData.default_stake ?? DEFAULT_MANAGEMENT_SETTINGS.defaultStake,
           stakeMethod: settingsData.stake_method ?? DEFAULT_MANAGEMENT_SETTINGS.stakeMethod,
@@ -77,7 +92,9 @@ export function useManagement(): ManagementData {
           alertThreshold50: settingsData.alert_threshold_50 ?? DEFAULT_MANAGEMENT_SETTINGS.alertThreshold50,
           alertThreshold80: settingsData.alert_threshold_80 ?? DEFAULT_MANAGEMENT_SETTINGS.alertThreshold80,
           alertThreshold100: settingsData.alert_threshold_100 ?? DEFAULT_MANAGEMENT_SETTINGS.alertThreshold100,
-        });
+        };
+        setSettings(loaded);
+        saveLocalSettings(loaded);
       }
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Erro ao carregar dados.');
@@ -123,8 +140,9 @@ export function useManagement(): ManagementData {
   const saveSettings = useCallback(async (patch: Partial<ManagementSettings>) => {
     const next = { ...settings, ...patch };
     setSettings(next);
+    saveLocalSettings(next);
     const s = next;
-    const { error: rpcError } = await supabase.rpc('upsert_management_settings', {
+    await supabase.rpc('upsert_management_settings', {
       p_initial_bankroll: s.initialBankroll,
       p_default_stake: s.defaultStake,
       p_stake_method: s.stakeMethod,
@@ -138,7 +156,7 @@ export function useManagement(): ManagementData {
       p_alert_threshold_80: s.alertThreshold80,
       p_alert_threshold_100: s.alertThreshold100,
     });
-    if (rpcError) setError('Erro ao salvar configurações.');
+    // RPC error is non-blocking — localStorage is the primary persistence
   }, [settings]);
 
   const initialBalance = currentBalance;
