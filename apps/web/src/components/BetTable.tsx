@@ -4,8 +4,6 @@ import { formatDate, formatMoney, statusLabel } from '../lib/format';
 
 const TERMINAL_STATUSES: BetStatus[] = ['won', 'lost', 'void', 'cashout'];
 
-const MULTI_HEADER_RE = /^(dupla|tripla|múltiplas seleções|multipla)/i;
-
 function deriveMulti(bet: Bet): { isMulti: boolean; selCount: number; selections: string[]; markets: string[]; matches: string[] } {
   if (bet.isMultiple && bet.multiSelections && bet.multiSelections.length > 1) {
     const matches = bet.event && bet.event.includes('|') ? bet.event.split('|').map(s => s.trim()).filter(Boolean) : [];
@@ -128,7 +126,7 @@ export default function BetTable({ bets, working, onSetStatus, onDelete, onEdit 
             const { isMulti, selCount, selections, markets, matches } = deriveMulti(bet);
 
             const eventDisplay = isMulti
-              ? (bet.event && !MULTI_HEADER_RE.test(bet.event) && bet.event.includes('|') ? multipleLabel(selCount) : (bet.event || multipleLabel(selCount)))
+              ? multipleLabel(selCount)
               : (bet.selection ?? bet.event ?? '—');
 
             const allSameMarket = isMulti && markets.length > 0 && markets.every(m => m === markets[0]);
@@ -146,9 +144,7 @@ export default function BetTable({ bets, working, onSetStatus, onDelete, onEdit 
                     <MultiTooltip
                       label="Times"
                       items={matches.length ? matches : selections}
-                      renderLine={(item, i) => (
-                        <>{item}{markets[i] && !allSameMarket ? <span className="multi-market"> — {markets[i]}</span> : null}</>
-                      )}
+                      renderLine={(item) => <>{item}</>}
                     />
                   ) : (
                     bet.team1 && bet.team2 ? `${bet.team1} x ${bet.team2}` : '—'

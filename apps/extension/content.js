@@ -644,7 +644,7 @@ async function extractOpenBetsOnce() {
         isMultiple: true,
         multiSelections: selections,
         multiMarkets: markets,
-        event: headerText || 'Múltipla',
+        event: eventText || headerText || 'Múltipla',
       });
       visibleByFingerprint.set(fingerprint, list);
     } else {
