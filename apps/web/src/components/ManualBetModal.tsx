@@ -21,8 +21,14 @@ interface ManualBetForm {
   status: BetStatus;
 }
 
+const nowLocal = () => {
+  const d = new Date();
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+};
+
 const INITIAL: ManualBetForm = {
-  timestamp: new Date().toISOString().slice(0, 16),
+  timestamp: nowLocal(),
   account: '',
   event: '',
   team1: '',
