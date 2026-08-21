@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import type { Bet, BetStatus, ManagementSettings } from '@zen365/domain';
-import { DEFAULT_MANAGEMENT_SETTINGS } from '@zen365/domain';
+import { DEFAULT_MANAGEMENT_SETTINGS, calculateProfitForBets, calculateTotalStaked, calculateROI } from '@zen365/domain';
 import BetTable from '../components/BetTable';
 import Charts from '../components/Charts';
 import ConfirmModal from '../components/ConfirmModal';
@@ -127,14 +127,13 @@ export default function DashboardPage({ session }: { session: Session | null }) 
   }, [state.bets, state.statusFilter, state.filterType, state.monthFilter, state.yearFilter, state.accountFilter]);
 
   const summary = useMemo(() => {
-    const totalStaked = filtered.reduce((acc, b) => acc + b.stake, 0);
     const pending = filtered.filter(b => b.status === 'pending');
     const won = filtered.filter(b => b.status === 'won');
     const lost = filtered.filter(b => b.status === 'lost');
-    const profit = filtered.reduce<number>((acc, b) => acc + (b.profit ?? 0), 0);
-    const unitSize = mgmtSettings.stakeMethod === 'percent' && mgmtSettings.defaultStakePercent > 0
-      ? mgmtSettings.defaultStake
-      : mgmtSettings.defaultStake;
+    const totalStaked = calculateTotalStaked(filtered);
+    const profit = calculateProfitForBets(filtered);
+    const roi = calculateROI(filtered);
+    const unitSize = mgmtSettings.defaultStake || 50;
     const profitInStakes = unitSize > 0 ? profit / unitSize : 0;
     return {
       totalStaked,
@@ -143,6 +142,7 @@ export default function DashboardPage({ session }: { session: Session | null }) 
       wonCount: won.length,
       lostCount: lost.length,
       profit,
+      roi,
       profitInStakes,
       unitSize,
     };
@@ -326,6 +326,12 @@ export default function DashboardPage({ session }: { session: Session | null }) 
           <div className="label">Lucro</div>
           <div className="value" style={{ color: summary.profit < 0 ? 'var(--lost)' : summary.profit > 0 ? 'var(--won)' : 'inherit' }}>
             {formatMoney(summary.profit)}
+          </div>
+        </div>
+        <div className="card">
+          <div className="label">ROI</div>
+          <div className="value" style={{ color: summary.roi < 0 ? 'var(--lost)' : summary.roi > 0 ? 'var(--won)' : 'inherit' }}>
+            {summary.roi >= 0 ? '+' : ''}{summary.roi.toFixed(1)}%
           </div>
         </div>
         <div className="card">
