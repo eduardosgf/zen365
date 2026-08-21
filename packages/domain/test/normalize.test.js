@@ -208,6 +208,12 @@ describe('detectPlayer', () => {
   it('extracts player from team1 parentheses', () => {
     assert.equal(detectPlayer({ event: null, selection: null, market: 'Time da Casa - Gols', team1: 'GT League (Carlos)' }), 'Carlos');
   });
+  it('extracts player from team2 when market is Time Visitante', () => {
+    assert.equal(detectPlayer({ market: 'Time Visitante - Gols', team1: 'Napoli (Voodoo)', team2: 'AC Milan (Shelby)' }), 'Shelby');
+  });
+  it('extracts player from team1 when market is Time da Casa', () => {
+    assert.equal(detectPlayer({ market: 'Time da Casa - Gols', team1: 'Napoli (Voodoo)', team2: 'AC Milan (Shelby)' }), 'Voodoo');
+  });
 });
 
 describe('detectEvent', () => {

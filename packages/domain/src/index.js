@@ -340,6 +340,20 @@ export function detectPlayer(bet) {
   const sport = detectSport(bet);
   if (sport !== 'esoccer') return null;
 
+  const marketText = normalizeText(bet.market || '');
+
+  // Se o mercado é "Time Visitante", extrair jogador do team2
+  if (/time visitante/i.test(marketText) && bet.team2) {
+    const match = bet.team2.match(/\(([^)]+)\)/);
+    if (match) return match[1].trim();
+  }
+
+  // Se o mercado é "Time da Casa", extrair jogador do team1
+  if (/time da casa/i.test(marketText) && bet.team1) {
+    const match = bet.team1.match(/\(([^)]+)\)/);
+    if (match) return match[1].trim();
+  }
+
   // Fallback: extrair jogador do nome entre parênteses em team1
   if (bet.team1) {
     const match = bet.team1.match(/\(([^)]+)\)/);
