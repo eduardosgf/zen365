@@ -3,6 +3,7 @@ import type { Session } from '@supabase/supabase-js';
 import type { Bet, BetStatus } from '@zen365/domain';
 import BetTable from '../components/BetTable';
 import Charts from '../components/Charts';
+import ConfirmModal from '../components/ConfirmModal';
 import ManualBetModal from '../components/ManualBetModal';
 import ThemeToggle from '../components/ThemeToggle';
 import { applyMutations, applyThenRefresh, buildDeleteMutation, buildStatusMutation, fetchAccountBalances, fetchBets } from '../lib/api';
@@ -35,6 +36,8 @@ export default function DashboardPage({ session }: { session: Session | null }) 
   const [notice, setNotice] = useState('');
   const [accountBalances, setAccountBalances] = useState<{ account: string; balance: number; captured_at: string }[]>([]);
   const [showManualModal, setShowManualModal] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState<{ bet: Bet } | null>(null);
+  const [confirmClearAll, setConfirmClearAll] = useState(false);
 
   // Helper: same local day (ignoring time)
   const isSameLocalDay = (first: Date, second: Date): boolean =>
@@ -195,7 +198,13 @@ export default function DashboardPage({ session }: { session: Session | null }) 
   );
 
   const removeBet = useCallback(async (bet: Bet) => {
-    if (!window.confirm('Excluir esta aposta do histórico?')) return;
+    setConfirmDelete({ bet });
+  }, []);
+
+  const confirmRemoveBet = useCallback(async () => {
+    if (!confirmDelete) return;
+    const bet = confirmDelete.bet;
+    setConfirmDelete(null);
     setWorking(w => new Set(w).add(bet.id));
     setError('');
     try {
@@ -212,10 +221,14 @@ export default function DashboardPage({ session }: { session: Session | null }) 
         return next;
       });
     }
+  }, [confirmDelete]);
+
+  const clearAll = useCallback(() => {
+    setConfirmClearAll(true);
   }, []);
 
-  const clearAll = useCallback(async () => {
-    if (!window.confirm('Excluir todas as apostas do histórico?')) return;
+  const confirmClearAllBets = useCallback(async () => {
+    setConfirmClearAll(false);
     setError('');
     setWorking(new Set(state.bets.map(b => b.id)));
     try {
@@ -391,6 +404,26 @@ export default function DashboardPage({ session }: { session: Session | null }) 
         <ManualBetModal
           onClose={() => setShowManualModal(false)}
           onSaved={() => { setShowManualModal(false); void load(); }}
+        />
+      )}
+
+      {confirmDelete && (
+        <ConfirmModal
+          title="Excluir aposta"
+          message={`Tem certeza que deseja excluir esta aposta?`}
+          confirmLabel="Excluir"
+          onConfirm={() => void confirmRemoveBet()}
+          onCancel={() => setConfirmDelete(null)}
+        />
+      )}
+
+      {confirmClearAll && (
+        <ConfirmModal
+          title="Limpar histórico"
+          message={`Tem certeza que deseja excluir todas as ${state.bets.length} apostas? Esta ação não pode ser desfeita.`}
+          confirmLabel="Limpar tudo"
+          onConfirm={() => void confirmClearAllBets()}
+          onCancel={() => setConfirmClearAll(false)}
         />
       )}
     </div>
