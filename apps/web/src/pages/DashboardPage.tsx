@@ -246,7 +246,10 @@ export default function DashboardPage({ session }: { session: Session | null }) 
   return (
     <div className="container">
       <header className="topbar">
-        <div className="brand">{APP_NAME}</div>
+        <div className="brand">
+          <img src="/logo.png" alt="Zen365" className="brand-logo" />
+          {APP_NAME}
+        </div>
         <div className="topbar-actions">
           <a href="/analysis" className="btn btn-ghost btn-sm">Análise</a>
           <ThemeToggle />

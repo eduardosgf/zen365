@@ -93,7 +93,10 @@ export default function AnalysisPage({ session }: { session: Session | null }) {
   return (
     <div className="container">
       <header className="topbar">
-        <div className="brand">{APP_NAME} — Análise</div>
+        <div className="brand">
+          <img src="/logo.png" alt="Zen365" className="brand-logo" />
+          {APP_NAME} — Análise
+        </div>
         <div className="topbar-actions">
           <a href="/dashboard" className="btn btn-ghost btn-sm">Dashboard</a>
           <ThemeToggle />
