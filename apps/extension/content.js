@@ -108,6 +108,9 @@ function isBet365LoggedIn() {
       if (r.top < 80 && r.top >= 0) return true;
     }
   }
+  // Último recurso: se está na URL /#/MB/ (Minhas Apostas), considerar logado
+  if (location.hash.startsWith('#/MB/')) return true;
+  console.log('[Zen365 DEBUG] isBet365LoggedIn: false — URL:', location.hash, 'tabBar:', !!document.querySelector(SELECTORS.tabBar), 'balance:', !!document.querySelector(SELECTORS.headerBalance));
   return false;
 }
 
@@ -139,9 +142,11 @@ function sendMessage(message) {
 
 async function refreshCaptureState() {
   const response = await sendMessage({ type: 'GET_CAPTURE_STATE' });
+  const loggedIn = isBet365LoggedIn();
   // Só ativa se o toggle está ligado, o Supabase está autenticado,
   // E o bet365 está logado (se deslogado, desativa tudo)
-  extensionActive = Boolean(response?.active && isBet365LoggedIn());
+  extensionActive = Boolean(response?.active && loggedIn);
+  console.log('[Zen365 DEBUG] refreshCaptureState:', { active: response?.active, loggedIn, extensionActive, hash: location.hash });
 }
 
 function getTabButton(label) {
