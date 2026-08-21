@@ -253,7 +253,9 @@ export default function DashboardPage({ session }: { session: Session | null }) 
 
       {accountBalances.length > 0 && (
         <section className="accounts-summary">
-          {accountBalances.map(ab => (
+          {accountBalances
+            .filter(ab => !/^(recompensas?|ao[- ]vivo|registre[- ]se|login|logout|depositar|saldo|bônus|bonus|freebet|free[- ]bet|cashout|meu|conta|pagina|página|inicio|início|ajuda|configura|notifica|mensagem|chat|promo|oferta|cassino|esportes|resultados|minha conta|meus dados)$/i.test(ab.account))
+            .map(ab => (
             <div className="account-card" key={ab.account}>
               <span className="account-name">{ab.account}</span>
               <span className="account-balance">{formatMoney(ab.balance)}</span>
