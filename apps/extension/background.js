@@ -1,13 +1,14 @@
 import { getAuthState, signIn, signOut, signUp } from './src/auth.js';
 import { WEB_APP_URL } from './src/config.js';
-import { clearAccountCache, enqueueArchive, enqueueUpsert, enqueueUpsertAccountBalance, getBets, getSyncState, importLegacyBets } from './src/bet-cache.js';
+import { clearAccountCache, enqueueArchive, enqueueUpsert, enqueueUpsertAccountBalance, getBets, getSyncState, importLegacyBets, saveBets } from './src/bet-cache.js';
 import { syncNow } from './src/sync-engine.js';
 
 const DEFAULT_OPEN_BETS_URL = 'https://www.bet365.bet.br/#/MB/UB';
-const AUTO_REFRESH_ALARM = 'bet365-auto-refresh';
 const CLOUD_SYNC_ALARM = 'zen365-cloud-sync';
 const BET365_URL_PATTERNS = ['*://*.bet365.com/*', '*://*.bet365.bet.br/*', '*://*.bet365.net/*'];
 let lastControllerTabOpenedAt = 0;
+let controllerTabId = null;
+let controllerBootingAt = 0;
 
 function isBet365Sender(sender) {
   try {
@@ -241,6 +242,11 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           sendResponse({ ok: true });
           break;
         }
+        case 'CLEAR_BET_CACHE': {
+          await clearAccountCache();
+          sendResponse({ ok: true });
+          break;
+        }
         case 'GET_BETS':
           sendResponse({ bets: await getBets() });
           break;
@@ -275,7 +281,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           sendResponse({ ok: true });
           break;
         case 'OPEN_CONTROLLER_TAB':
-          await openControllerTab();
+          await openControllerTab({ active: true });
           sendResponse({ ok: true });
           break;
         case 'GET_CONTROLLER_STATUS':
@@ -296,62 +302,99 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 // automaticamente aqui — o botão "Abrir dashboard completo" dentro do
 // popup.js é quem cuida disso.
 
-async function setupAutoRefreshAlarm() {
-  const { autoRefresh, autoRefreshInterval } = await chrome.storage.sync.get(['autoRefresh', 'autoRefreshInterval']);
-  await chrome.alarms.clear(AUTO_REFRESH_ALARM);
-  if (autoRefresh) chrome.alarms.create(AUTO_REFRESH_ALARM, { periodInMinutes: Math.max(1, autoRefreshInterval || 3) });
-}
-
-// Único controller por vez. Se o usuário já tem um controller rodando,
-// reutilizamos antes de abrir outro. Sem isso, "active=true" dispara
-// ensurePersistentTabs E openControllerTab em paralelo — cada uma cria a
-// sua aba, gerando DOIS content.js com setInterval(switchMyBetsTab, 45s)
-// rodando juntos. Consequência: o "Próxima em" do dashboard ficava
-// resetando em momentos diferentes a cada 45s (visual "flicker" no
-// countdown) e dois tabs brigavam pra ficar em abas diferentes do MB.
-let controllerTabId = null;
-let controllerBootingAt = 0;
-
-async function findOpenMBTabs() {
-  return chrome.tabs.query({ url: BET365_URL_PATTERNS });
-}
-
-async function findExistingController() {
-  if (controllerTabId !== null) {
+async function initControllerTabId() {
+  const stored = await chrome.storage.local.get(['controllerTabId']);
+  if (stored.controllerTabId) {
     try {
-      const tab = await chrome.tabs.get(controllerTabId);
-      if (tab && tab.url?.includes('#/MB/')) return tab;
+      const tab = await chrome.tabs.get(stored.controllerTabId);
+      if (tab) controllerTabId = stored.controllerTabId;
     } catch (_) {
-      // aba fechou — limpa cache e segue
-      controllerTabId = null;
+      await chrome.storage.local.remove(['controllerTabId']);
     }
   }
-  const tabs = await findOpenMBTabs();
-  return tabs.find((tab) => tab.url?.includes('#/MB/')) || null;
 }
 
-async function ensurePersistentTabs() {
-  if (!(await captureEnabled())) return;
-  // Garantir que EXATAMENTE UMA aba controller exista — a criada pela extensão
-  // (ou reutilizada se ainda estiver aberta). NUNCA enviar SET_CONTROLLER_TAB
-  // para abas abertas manualmente pelo usuário, mesmo que estejam em #/MB/.
+async function ensurePersistentTabs({ active = false } = {}) {
+  // NÃO checa captureEnabled aqui — a ação do usuário de ativar captura
+  // precisa abrir/focar uma aba SEM depender do estado de auth.
   const { openBetsUrl } = await chrome.storage.sync.get(['openBetsUrl']);
+  await openControllerTab({ active, url: openBetsUrl || DEFAULT_OPEN_BETS_URL });
+}
+
+async function openControllerTab(opts = {}) {
+  if (controllerBootingAt) return;
+
+  const targetUrl = opts.url || DEFAULT_OPEN_BETS_URL;
+  const focusWindow = opts.active !== false;
+
+  // 1) Se já temos um controllerTabId válido, reusa-o
   if (controllerTabId !== null) {
     try {
       const tab = await chrome.tabs.get(controllerTabId);
-      // Still alive and on My Bets — keep it as controller
-      if (tab && tab.url && tab.url.includes('#/MB/')) {
-        await sendControllerFlag(controllerTabId);
-        return;
+      if (tab && tab.url && /bet365\.(com|bet\.br|net)/.test(tab.url)) {
+        if (!tab.url.includes('#/MB/')) {
+          await chrome.tabs.update(tab.id, { url: targetUrl, active: focusWindow });
+        } else if (focusWindow) {
+          await chrome.tabs.update(tab.id, { active: true });
+          if (tab.windowId) await chrome.windows.update(tab.windowId, { focused: true });
+        }
+        lastControllerTabOpenedAt = Date.now();
+        void sendControllerFlag(controllerTabId);
+        return tab;
       }
-      // Tab navigated away from My Bets or closed — need a new one
-      controllerTabId = null;
-    } catch (_) {
-      controllerTabId = null;
-    }
+    } catch (_) {}
+    controllerTabId = null;
+    await chrome.storage.local.remove(['controllerTabId']);
   }
-  // No valid controller — always create a fresh one (never hijack user tabs)
-  await openControllerTab({ active: false, url: openBetsUrl || DEFAULT_OPEN_BETS_URL });
+
+  // 2) Procura qualquer aba bet365 já aberta — usa a primeira encontrada
+  try {
+    const allBet365Tabs = await chrome.tabs.query({ url: BET365_URL_PATTERNS });
+    if (allBet365Tabs.length > 0) {
+      const existing = allBet365Tabs[0];
+      controllerTabId = existing.id;
+      await chrome.storage.local.set({ controllerTabId: existing.id });
+      if (!existing.url?.includes('#/MB/')) {
+        await chrome.tabs.update(existing.id, { url: targetUrl, active: focusWindow });
+      } else if (focusWindow) {
+        await chrome.tabs.update(existing.id, { active: true });
+        if (existing.windowId) await chrome.windows.update(existing.windowId, { focused: true });
+      }
+      lastControllerTabOpenedAt = Date.now();
+      void sendControllerFlag(existing.id);
+      return existing;
+    }
+  } catch (_) {}
+
+  // 3) Nenhuma aba bet365 aberta — cria uma nova (visível)
+  controllerBootingAt = Date.now();
+  try {
+    const tab = await chrome.tabs.create({ url: targetUrl, active: focusWindow });
+    controllerTabId = tab.id;
+    await chrome.storage.local.set({ controllerTabId: tab.id });
+    lastControllerTabOpenedAt = Date.now();
+    void sendControllerFlag(tab.id);
+    return tab;
+  } catch (error) {
+    console.error('[Zen365] Failed to create controller tab:', error);
+    return null;
+  } finally {
+    controllerBootingAt = 0;
+  }
+}
+
+async function stopControllerTabs() {
+  // Envia UNSET_CONTROLLER_TAB para todas as abas bet365 (se houver)
+  try {
+    const tabs = await chrome.tabs.query({ url: BET365_URL_PATTERNS });
+    for (const tab of tabs) {
+      chrome.tabs.sendMessage(tab.id, { type: 'UNSET_CONTROLLER_TAB' }, () => void chrome.runtime.lastError);
+    }
+  } catch (_) {}
+  controllerTabId = null;
+  controllerBootingAt = 0;
+  await chrome.storage.local.remove(['controllerTabId']);
+  lastControllerTabOpenedAt = 0;
 }
 
 async function sendControllerFlag(tabId) {
@@ -364,8 +407,6 @@ async function sendControllerFlag(tabId) {
   const delays = [500, 1500, 2500, 3500, 5000, 5000, 5000]; // ~23s no total
   for (const delay of delays) {
     await new Promise((r) => setTimeout(r, delay));
-    // Se a aba já fechou (trocaram de URL manualmente, fecharam a janela,
-    // etc.), parar de gastar mensagem. Caso contrário, aborta com erro.
     try {
       await chrome.tabs.get(tabId);
     } catch (_) {
@@ -376,65 +417,37 @@ async function sendControllerFlag(tabId) {
         resolve(!chrome.runtime.lastError);
       });
     });
-    if (delivered) return; // content.js confirmou — pronto
+    if (delivered) return;
   }
 }
 
 chrome.alarms.onAlarm.addListener(async (alarm) => {
-  if (alarm.name === AUTO_REFRESH_ALARM) await ensurePersistentTabs();
   if (alarm.name === CLOUD_SYNC_ALARM) await syncNow();
 });
 
 chrome.storage.onChanged.addListener((changes, area) => {
-  if (area === 'sync' && (changes.autoRefresh || changes.autoRefreshInterval)) void setupAutoRefreshAlarm();
-  if (area === 'sync' && (changes.active || changes.openBetsUrl || changes.autoRefresh)) void ensurePersistentTabs();
-
-  // When capture is enabled, open a controller tab (mas só se não tiver um já)
-  if (area === 'sync' && changes.active && changes.active.newValue === true) {
-    console.log('[Zen365 DEBUG] Capture enabled via storage change - opening controller tab');
-    void openControllerTab();
-  }
-});
-
-chrome.tabs.onRemoved.addListener((tabId) => {
-  if (tabId === controllerTabId) controllerTabId = null;
-});
-
-async function openControllerTab(opts = {}) {
-  // Deduplicação: enquanto a abertura está em vôo, NÃO chama de novo. O
-  // boot criou um ID sentinela via `controllerBootingAt` ANTES de
-  // tabs.create resolver, então mesmo que duas chamadas cheguem em
-  // paralelo, a segunda vê o flag e sai sem criar duplicata.
-  if (controllerBootingAt) return;
-  // If we already have a valid controller, reuse it
-  if (controllerTabId !== null) {
-    try {
-      const tab = await chrome.tabs.get(controllerTabId);
-      if (tab && tab.url?.includes('#/MB/')) {
-        lastControllerTabOpenedAt = lastControllerTabOpenedAt || Date.now();
-        await sendControllerFlag(controllerTabId);
-        return tab;
-      }
-    } catch (_) {
-      controllerTabId = null;
+  if (area !== 'sync') return;
+  if (changes.active) {
+    if (changes.active.newValue === true) {
+      // Ativação pelo usuário: sempre foca/cria uma aba visível
+      void ensurePersistentTabs({ active: true });
+    } else if (changes.active.newValue === false) {
+      void stopControllerTabs();
     }
   }
-  controllerBootingAt = Date.now();
-  try {
-    const url = opts.url || DEFAULT_OPEN_BETS_URL;
-    const tab = await chrome.tabs.create({ url, active: opts.active !== false });
-    controllerTabId = tab.id;
-    lastControllerTabOpenedAt = Date.now();
-    await sendControllerFlag(tab.id);
-    return tab;
-  } finally {
-    controllerBootingAt = 0;
+  if (changes.openBetsUrl) void ensurePersistentTabs({ active: false });
+});
+
+chrome.tabs.onRemoved.addListener(async (tabId) => {
+  if (tabId === controllerTabId) {
+    controllerTabId = null;
+    await chrome.storage.local.remove(['controllerTabId']);
   }
-}
+});
 
 async function initialize() {
+  await initControllerTabId();
   await chrome.storage.local.setAccessLevel({ accessLevel: 'TRUSTED_CONTEXTS' });
-  await setupAutoRefreshAlarm();
   chrome.alarms.create(CLOUD_SYNC_ALARM, { periodInMinutes: 1 });
   await ensurePersistentTabs();
   void syncNow();
@@ -442,3 +455,4 @@ async function initialize() {
 
 chrome.runtime.onInstalled.addListener(() => { void initialize(); });
 chrome.runtime.onStartup.addListener(() => { void initialize(); });
+

@@ -4,23 +4,65 @@ import { formatDate, formatMoney, statusLabel } from '../lib/format';
 
 const TERMINAL_STATUSES: BetStatus[] = ['won', 'lost', 'void', 'cashout'];
 
-function deriveMulti(bet: Bet): { isMulti: boolean; selCount: number; selections: string[]; markets: string[]; matches: string[] } {
+function looksLikeMatchup(text: string): boolean {
+  return /\s+x\s+/i.test(text) || /\s+vs\.?\s+/i.test(text);
+}
+
+function deriveMulti(bet: Bet): { isMulti: boolean; isBetBuilder: boolean; selCount: number; selections: string[]; markets: string[]; matches: string[] } {
+  const parsePipe = (val: string | null | undefined) =>
+    val && val.includes('|') ? val.split('|').map(s => s.trim()).filter(Boolean) : [];
+
+  const isBetBuilder = bet.isMultiple && bet.event === 'Criar Aposta';
+
+  const rawMatches = parsePipe(bet.event ?? undefined);
+  const validMatches = rawMatches.filter(looksLikeMatchup);
+
   if (bet.isMultiple && bet.multiSelections && bet.multiSelections.length > 1) {
-    const matches = bet.event && bet.event.includes('|') ? bet.event.split('|').map(s => s.trim()).filter(Boolean) : [];
-    return { isMulti: true, selCount: bet.multiSelections.length, selections: bet.multiSelections, markets: bet.multiMarkets ?? [], matches };
+    const selCount = bet.multiSelections.length;
+
+    if (isBetBuilder) {
+      const match = bet.team1 && bet.team2 ? `${bet.team1} x ${bet.team2}` : (bet.team1 || bet.event || 'Confronto 1');
+      return {
+        isMulti: true,
+        isBetBuilder: true,
+        selCount,
+        selections: bet.multiSelections,
+        markets: (bet.multiMarkets && bet.multiMarkets.length === selCount) ? bet.multiMarkets : parsePipe(bet.market ?? undefined),
+        matches: [match],
+      };
+    }
+
+    const filledMatches = validMatches.length > 0
+      ? [...validMatches, ...Array.from({ length: Math.max(0, selCount - validMatches.length) }, (_, i) => `Confronto ${validMatches.length + i + 1}`)]
+      : Array.from({ length: selCount }, (_, i) => `Confronto ${i + 1}`);
+    const fallbackMarkets = parsePipe(bet.market ?? undefined);
+    return {
+      isMulti: true,
+      isBetBuilder: false,
+      selCount,
+      selections: bet.multiSelections,
+      markets: (bet.multiMarkets && bet.multiMarkets.length === selCount) ? bet.multiMarkets : fallbackMarkets,
+      matches: filledMatches,
+    };
   }
   if (bet.selection && bet.selection.includes('|')) {
-    const selections = bet.selection.split('|').map(s => s.trim()).filter(Boolean);
-    const markets = bet.market && bet.market.includes('|')
-      ? bet.market.split('|').map(s => s.trim()).filter(Boolean)
-      : [];
-    // event field stores matches "team1 x team2 | team1 x team2" for multiples
-    const matches = bet.event && bet.event.includes('|') ? bet.event.split('|').map(s => s.trim()).filter(Boolean) : [];
+    const selections = parsePipe(bet.selection);
+    const markets = parsePipe(bet.market ?? undefined);
     if (selections.length > 1) {
-      return { isMulti: true, selCount: selections.length, selections, markets, matches };
+      const filledMatches = validMatches.length > 0
+        ? [...validMatches, ...Array.from({ length: Math.max(0, selections.length - validMatches.length) }, (_, i) => `Confronto ${validMatches.length + i + 1}`)]
+        : Array.from({ length: selections.length }, (_, i) => `Confronto ${i + 1}`);
+      return {
+        isMulti: true,
+        isBetBuilder: false,
+        selCount: selections.length,
+        selections,
+        markets,
+        matches: filledMatches,
+      };
     }
   }
-  return { isMulti: false, selCount: 0, selections: [], markets: [], matches: [] };
+  return { isMulti: false, isBetBuilder: false, selCount: 0, selections: [], markets: [], matches: [] };
 }
 
 function multipleLabel(count: number) {
@@ -123,11 +165,13 @@ export default function BetTable({ bets, working, onSetStatus, onDelete, onEdit 
             const profitPos = bet.profit !== null && bet.profit > 0;
             const profitNeg = bet.profit !== null && bet.profit < 0;
 
-            const { isMulti, selCount, selections, markets, matches } = deriveMulti(bet);
+            const { isMulti, isBetBuilder, selCount, selections, markets, matches } = deriveMulti(bet);
 
-            const eventDisplay = isMulti
-              ? multipleLabel(selCount)
-              : (bet.selection ?? bet.event ?? '—');
+            const eventDisplay = isBetBuilder
+              ? 'Criar Aposta'
+              : isMulti
+                ? multipleLabel(selCount)
+                : (bet.selection ?? bet.event ?? '—');
 
             const allSameMarket = isMulti && markets.length > 0 && markets.every(m => m === markets[0]);
             const marketDisplay = isMulti
@@ -140,10 +184,12 @@ export default function BetTable({ bets, working, onSetStatus, onDelete, onEdit 
                 <td className="col-secondary">{bet.account ?? '—'}</td>
                 <td>{eventDisplay}</td>
                 <td>
-                  {isMulti ? (
+                  {isBetBuilder ? (
+                    matches[0] || '—'
+                  ) : isMulti ? (
                     <MultiTooltip
                       label="Times"
-                      items={matches.length ? matches : selections}
+                      items={matches}
                       renderLine={(item) => <>{item}</>}
                     />
                   ) : (
@@ -151,12 +197,20 @@ export default function BetTable({ bets, working, onSetStatus, onDelete, onEdit 
                   )}
                 </td>
                 <td>
-                  {isMulti && !allSameMarket ? (
+                  {isBetBuilder ? (
                     <MultiTooltip
                       label="Mercados"
-                      items={matches.length ? matches : selections}
+                      items={selections}
                       renderLine={(item, i) => (
-                        <>{item}<br/><span className="multi-market">{markets[i] ?? bet.market ?? '—'}</span></>
+                        <>{item}<br/><span className="multi-market">{markets[i] ?? '—'}</span></>
+                      )}
+                    />
+                  ) : isMulti ? (
+                    <MultiTooltip
+                      label="Mercados"
+                      items={matches}
+                      renderLine={(item, i) => (
+                        <>{item}<br/><span className="multi-market">{markets[i] ?? '—'}</span></>
                       )}
                     />
                   ) : (

@@ -24,6 +24,9 @@ interface RemoteBetRow {
   over_under: 'over' | 'under' | null;
   threshold_value: number | null;
   player_from_teams: string | null;
+  is_multiple: boolean | null;
+  multi_selections: string[] | null;
+  multi_markets: string[] | null;
 }
 
 function fromRemote(row: RemoteBetRow): Bet {
@@ -51,6 +54,9 @@ function fromRemote(row: RemoteBetRow): Bet {
     overUnder: row.over_under ?? null,
     thresholdValue: row.threshold_value === null ? null : Number(row.threshold_value),
     playerFromTeams: row.player_from_teams ?? null,
+    isMultiple: Boolean(row.is_multiple),
+    multiSelections: Array.isArray(row.multi_selections) ? row.multi_selections : null,
+    multiMarkets: Array.isArray(row.multi_markets) ? row.multi_markets : null,
   };
 }
 

@@ -17,12 +17,12 @@ const SELECTORS = {
   settledBetItem: '.myb-SettledBetItem',
 
   // --- Containers do participante (sub-bloco com seleção + odd + mercado) ---
-  openParticipantContainer: '.myb-OpenBetParticipant',
-  settledParticipantContainer: '.myb-SettledBetParticipant',
+  openParticipantContainer: '.myb-OpenBetParticipantBetBuilder, .myb-OpenBetParticipant',
+  settledParticipantContainer: '.myb-SettledBetParticipant, .myb-SettledBetParticipantBetBuilder',
 
   // --- Topo, comum a aberto e resolvido ---
   topContainer: '.myb-BetParticipant_TopContainer',
-  oddsLabel: '.myb-BetParticipant_HeaderOdds',
+  oddsLabel: '.myb-OpenBetParticipantBetBuilder_HeaderOdds, .myb-BetParticipant_HeaderOdds',
   selectionLabel: '.myb-BetParticipant_ParticipantSpan',
   marketLabel: '.myb-BetParticipant_MarketDescription',
 
@@ -563,58 +563,103 @@ async function extractOpenBetsOnce() {
   // potencial de .myb-OpenBetItemInnerView_BetInformationText ("R$1,44");
   // participante com seleção/odd/mercado vem de .myb-OpenBetParticipant.
   const visibleByFingerprint = new Map();
-  document.querySelectorAll(SELECTORS.openBetItem).forEach((item) => {
+  const betItems = document.querySelectorAll(SELECTORS.openBetItem);
+  console.log('[Zen365 DEBUG] openBetItems found:', betItems.length, 'selector:', SELECTORS.openBetItem);
+
+  betItems.forEach((item) => {
     const participantEls = item.querySelectorAll(SELECTORS.openParticipantContainer);
     const infoEl = item.querySelector(SELECTORS.openBetInfoContainer);
-    if (!participantEls.length || !infoEl) return;
+    if (!participantEls.length || !infoEl) {
+      console.log('[Zen365 DEBUG] skipping item - participants:', participantEls.length, 'infoEl:', !!infoEl);
+      // Dump primeiras 20 classes filhas pra descobrir o seletor certo
+      if (participantEls.length === 0) {
+        const childClasses = [];
+        item.querySelectorAll('*').forEach((el) => {
+          if (el.className && typeof el.className === 'string' && childClasses.length < 30) {
+            childClasses.push(el.className.substring(0, 120));
+          }
+        });
+        console.log('[Zen365 DEBUG] item children classes:', childClasses);
+      }
+      return;
+    }
 
     // Detecção robusta de múltipla: participantes > 1 OU header "Dupla"/"Tripla"/etc.
     const headerText = item.querySelector('.myb-OpenBetItem_HeaderText')?.textContent?.trim() || '';
-    const isMultipleByHeader = /dupla|tripla|multipla|múltipla|4-multiplas|5-multiplas|6-multiplas|7-multiplas|8-multiplas|9-multiplas|10-multiplas/i.test(headerText);
-    const isMultiple = participantEls.length > 1 || isMultipleByHeader;
+    const isMultipleByHeader = /dupla|tripla|multipla|múltipla|criar aposta|4-multiplas|5-multiplas|6-multiplas|7-multiplas|8-multiplas|9-multiplas|10-multiplas/i.test(headerText);
+
+    // Bet Builder (Criar Aposta): 1 participant com múltiplas .myb-OpenBetBetBuilderSelection
+    const bbSelections = participantEls.length === 1
+      ? participantEls[0].querySelectorAll('.myb-OpenBetBetBuilderSelection')
+      : [];
+    const isBetBuilder = bbSelections.length > 1;
+    const isMultiple = participantEls.length > 1 || isMultipleByHeader || isBetBuilder;
 
     if (isMultiple) {
+      console.log('[Zen365 Multi] detected multi-bet:', { headerText, participantCount: participantEls.length, isBetBuilder, bbSelectionCount: bbSelections.length });
       // Múltipla: extrair dados de todas as seleções
       const selections = [];
       const teams = [];
       const markets = [];
       let combinedOdds = 1;
 
-      // Sempre usar subheader para nomes das seleções (mais confiável)
-      const subHeader = item.querySelector('.myb-OpenBetItem_SubHeaderText')?.textContent?.trim() || '';
-      if (subHeader) {
-        subHeader.split(',').forEach(s => {
-          const trimmed = s.trim();
-          if (trimmed) selections.push(trimmed);
+      if (isBetBuilder) {
+        // === Bet Builder (Criar Aposta): seleções dentro do mesmo participant ===
+        bbSelections.forEach((sel) => {
+          const text = sel.querySelector('.myb-OpenBetBetBuilderSelection_SentenceText')?.textContent?.trim();
+          if (text) selections.push(text);
+          const market = sel.querySelector('.myb-OpenBetBetBuilderSelection_MarketDesc')?.textContent?.trim();
+          if (market) markets.push(market);
+        });
+        // Times: subheader tem "Time1 x Time2" — parsear em team1/team2
+        const subHeader = item.querySelector('.myb-OpenBetItem_SubHeaderText')?.textContent?.trim() || '';
+        const matchParts = subHeader.split(/\s+x\s+/i);
+        if (matchParts.length >= 2) {
+          teams.push(matchParts[0].trim());
+          teams.push(matchParts[1].trim());
+        }
+        // Odd combinada: pegar do participant header (Bet Builder tem odd única combinada)
+        const oddsEl = participantEls[0].querySelector(SELECTORS.oddsLabel);
+        if (oddsEl) {
+          combinedOdds = Number.parseFloat((oddsEl.textContent || '').replace(',', '.')) || 1;
+        }
+      } else {
+        // === Múltipla normal (Dupla/Tripla/etc): vários participants ===
+        // Sempre usar subheader para nomes das seleções (mais confiável)
+        const subHeader = item.querySelector('.myb-OpenBetItem_SubHeaderText')?.textContent?.trim() || '';
+        if (subHeader) {
+          console.log('[Zen365 Multi] subHeader:', subHeader);
+          subHeader.split(',').forEach(s => {
+            const trimmed = s.trim();
+            if (trimmed) selections.push(trimmed);
+          });
+        }
+
+        // Para times: extrair direto do DOM de cada participante (sem fiber walk)
+        participantEls.forEach((pEl) => {
+          // Busca flexível: qualquer elemento cuja classe contenha "Team1Name" / "Team2Name"
+          const miniMatch = pEl.querySelector('.mml-MiniMatchLiveModule, .m1-MiniMatchLiveSoccerModule');
+          let t1 = null;
+          let t2 = null;
+          if (miniMatch) {
+            t1 = miniMatch.querySelector('[class*="Team1Name"]')?.textContent.trim() || null;
+            t2 = miniMatch.querySelector('[class*="Team2Name"]')?.textContent.trim() || null;
+          }
+          // Fallback: buscar no participante inteiro
+          if (!t1 || !t2) {
+            t1 = t1 || pEl.querySelector('[class*="Team1Name"]')?.textContent.trim() || null;
+            t2 = t2 || pEl.querySelector('[class*="Team2Name"]')?.textContent.trim() || null;
+          }
+          if (t1 && t2) teams.push(`${t1} x ${t2}`);
+          const market = pEl.querySelector(SELECTORS.marketLabel)?.textContent.trim() || null;
+          if (market) markets.push(market);
+          const oddsEl = pEl.querySelector(SELECTORS.oddsLabel);
+          if (oddsEl) {
+            const o = Number.parseFloat((oddsEl.textContent || '').replace(',', '.'));
+            if (o) combinedOdds *= o;
+          }
         });
       }
-
-      // Para times: extrair direto do DOM de cada participante (sem fiber walk)
-      participantEls.forEach((pEl) => {
-        // Busca flexível: qualquer elemento cuja classe contenha "Team1Name" / "Team2Name"
-        const miniMatch = pEl.querySelector('.mml-MiniMatchLiveModule, .m1-MiniMatchLiveSoccerModule');
-        let t1 = null;
-        let t2 = null;
-        if (miniMatch) {
-          t1 = miniMatch.querySelector('[class*="Team1Name"]')?.textContent.trim() || null;
-          t2 = miniMatch.querySelector('[class*="Team2Name"]')?.textContent.trim() || null;
-        }
-        // Fallback: buscar no participante inteiro
-        if (!t1 || !t2) {
-          t1 = t1 || pEl.querySelector('[class*="Team1Name"]')?.textContent.trim() || null;
-          t2 = t2 || pEl.querySelector('[class*="Team2Name"]')?.textContent.trim() || null;
-        }
-        if (t1 && t2) teams.push(`${t1} x ${t2}`);
-        const market = pEl.querySelector(SELECTORS.marketLabel)?.textContent.trim() || null;
-        if (market) markets.push(market);
-        const oddsEl = pEl.querySelector(SELECTORS.oddsLabel);
-        if (oddsEl) {
-          const o = Number.parseFloat((oddsEl.textContent || '').replace(',', '.'));
-          if (o) combinedOdds *= o;
-        }
-      });
-
-      console.log('[Zen365 Multi]', { selections, teams, markets, participantCount: participantEls.length });
 
       // Fallback: se subheader não trouxe seleções, usar participant spans
       // (filtrando textos óbvios de mercado)
@@ -628,6 +673,8 @@ async function extractOpenBetsOnce() {
 
       if (!selections.length) return;
 
+      console.log('[Zen365 Multi] extracted:', { selections, teams, markets });
+
       const stake = parseMoney(infoEl.querySelector(SELECTORS.openStakeDisplay)?.textContent || '');
       const potentialReturn = parseMoney(infoEl.querySelector(SELECTORS.openReturnDisplay)?.textContent || '');
       if (!stake) return;
@@ -638,7 +685,9 @@ async function extractOpenBetsOnce() {
       // Odd combinada: pegar do retorno / stake (mais preciso que multiplicar)
       const odds = potentialReturn && stake ? Number((potentialReturn / stake).toFixed(2)) : combinedOdds;
 
-      const eventText = teams.join(' | ');
+      const eventText = isBetBuilder
+        ? (headerText || 'Criar Aposta')
+        : teams.join(' | ');
       const selectionText = selections.join(' | ');
       const fingerprint = makeFingerprint(selectionText, stake, odds, eventText);
       const list = visibleByFingerprint.get(fingerprint) || [];
@@ -647,8 +696,8 @@ async function extractOpenBetsOnce() {
         selection: selectionText,
         odds,
         market: markets.length ? markets.join(' | ') : (headerText || 'Múltipla'),
-        team1: teams[0] || null,
-        team2: null,
+        team1: isBetBuilder ? (teams[0] || null) : (teams[0] || null),
+        team2: isBetBuilder ? (teams[1] || null) : null,
         stake,
         potentialReturn,
         overUnder: null,
@@ -679,15 +728,34 @@ async function extractOpenBetsOnce() {
     }
   });
 
-  if (!visibleByFingerprint.size) return;
+  if (!visibleByFingerprint.size) {
+    if (betItems.length === 0) {
+      console.log('[Zen365 DEBUG] no .myb-OpenBetItem found. URL:', location.href);
+      const classes = new Set();
+      document.querySelectorAll('div[class], section[class]').forEach((el) => {
+        const cls = el.className;
+        if (typeof cls === 'string' && /bet|ticket|open|aberto|multip/i.test(cls)) {
+          classes.add(cls.substring(0, 100));
+        }
+      });
+      if (classes.size) console.log('[Zen365 DEBUG] candidate classes:', [...classes].slice(0, 15));
+    } else {
+      console.log('[Zen365 DEBUG] found', betItems.length, 'bet items but 0 passed filter (no participant or no info)');
+    }
+    return;
+  }
 
   const candidates = [];
   visibleByFingerprint.forEach((cards, fingerprint) => {
-    cards.forEach(({ item, sourceKey, selection, odds, market, team1, team2, stake, potentialReturn, overUnder, thresholdValue, playerFromTeams, isMultiple, multiSelections, multiMarkets }) => {
+    cards.forEach(({ item, sourceKey, selection, odds, market, team1, team2, stake, potentialReturn, overUnder, thresholdValue, playerFromTeams, isMultiple, multiSelections, multiMarkets, event }) => {
+      const resolvedEvent = isMultiple
+        ? (event || (multiSelections ? multiSelections.join(' | ') : selection))
+        : (team1 && team2 ? `${team1} x ${team2}` : (market || selection));
+
       candidates.push({
         fingerprint,
         sourceKey: sourceKey || crypto.randomUUID(),
-        event: isMultiple ? multiSelections.join(' | ') : (team1 && team2 ? `${team1} x ${team2}` : selection),
+        event: resolvedEvent,
         selection,
         market,
         team1,
@@ -722,20 +790,22 @@ function extractSettledBets() {
     const visibleByKey = new Map();
 
     document.querySelectorAll(SELECTORS.settledBetItem).forEach((item) => {
-      // Layout novo do bet365 (myb-*): cada item resolvido é
-      // .myb-SettledBetItem e o participante fica em .myb-SettledBetParticipant.
-      const participantEl = item.querySelector(SELECTORS.settledParticipantContainer);
-      if (!participantEl) return;
+      const participantEls = Array.from(item.querySelectorAll(SELECTORS.settledParticipantContainer));
+      if (!participantEls.length) return;
 
-      const { selection, odds, team1, team2, overUnder, thresholdValue, playerFromTeams } = extractParticipantInfo(participantEl);
-      if (!selection) return;
+      const headerText = item.querySelector('.myb-SettledBetItem_HeaderText')?.textContent?.trim() || '';
+      const isMultipleByHeader = /dupla|tripla|multipla|múltipla|4-multiplas|5-multiplas|6-multiplas|7-multiplas|8-multiplas|9-multiplas|10-multiplas/i.test(headerText);
+      const isMultiple = participantEls.length > 1 || isMultipleByHeader;
+
+      const firstParticipant = participantEls[0];
+      const { selection, odds, team1, team2, overUnder, thresholdValue, playerFromTeams } = extractParticipantInfo(firstParticipant);
 
       const footerEl = item.querySelector(SELECTORS.settledFooterContainer);
       const stake = parseMoney(footerEl?.querySelector(SELECTORS.settledStakeValue)?.textContent || '');
       if (!stake) return;
 
-      // Status: vem da classe modificadora no .myb-WinLossIndicator.
-      const indicatorEl = participantEl.querySelector(SELECTORS.winLossIndicator);
+      let indicatorEl = firstParticipant.querySelector(SELECTORS.winLossIndicator);
+      if (!indicatorEl) indicatorEl = item.querySelector(SELECTORS.winLossIndicator);
       const indicatorClass = indicatorEl?.className || '';
 
       let status = null;
@@ -777,14 +847,23 @@ function extractSettledBets() {
       const sourceKey = extractSourceKey(item);
       if (!sourceKey) return;
 
-      // Pula se já enviamos esta aposta resolvida (por sourceKey)
       if (sentSettledSourceKeys.has(sourceKey)) return;
 
-      console.log('[Zen365 DEBUG] settled bet:', {selection, stake, status, actualReturn, team1, team2, odds, sourceKey});
+      const marketHint = isMultiple
+        ? (headerText || selection || 'Múltipla')
+        : (selection || null);
+      const eventText = isMultiple
+        ? participantEls.map((p) => {
+            const info = extractParticipantInfo(p);
+            return info.team1 && info.team2 ? `${info.team1} x ${info.team2}` : null;
+          }).filter(Boolean).join(' | ')
+        : (team1 && team2 ? `${team1} x ${team2}` : null);
 
-      const dedupKey = `${sourceKey}|${selection}|${stake}|${status}|${actualReturn}`.toLowerCase();
+      console.log('[Zen365 DEBUG] settled bet:', {marketHint, stake, status, actualReturn, team1, team2, odds, sourceKey, isMultiple});
+
+      const dedupKey = `${sourceKey}|${marketHint}|${stake}|${status}|${actualReturn}`.toLowerCase();
       const list = visibleByKey.get(dedupKey) || [];
-      list.push({ sourceKey, selection, stake, status, actualReturn, team1, team2, odds, overUnder, thresholdValue, playerFromTeams });
+      list.push({ sourceKey, marketHint, stake, status, actualReturn, team1, team2, odds, event: eventText, overUnder, thresholdValue, playerFromTeams });
       visibleByKey.set(dedupKey, list);
     });
 
@@ -793,13 +872,12 @@ function extractSettledBets() {
       const delta = cards.length - alreadySent;
       if (delta > 0) {
         for (let i = 0; i < delta; i++) {
-          const { selection: sel, stake: stk, status: st, actualReturn: ret, team1: t1, team2: t2, odds: od, sourceKey: sk, overUnder: ou, thresholdValue: tv, playerFromTeams: pt } = cards[i];
+          const { marketHint: mh, stake: stk, status: st, actualReturn: ret, team1: t1, team2: t2, odds: od, sourceKey: sk, event: ev, overUnder: ou, thresholdValue: tv, playerFromTeams: pt } = cards[i];
           console.log('[Zen365 DEBUG] sending UPDATE_BET_STATUS:', {stake: stk, status: st, actualReturn: ret, team1: t1, team2: t2, odds: od, sourceKey: sk, overUnder: ou, thresholdValue: tv, playerFromTeams: pt});
-          void sendMessage({ type: 'UPDATE_BET_STATUS', stake: stk, status: st, actualReturn: ret, marketHint: sel, team1: t1, team2: t2, odds: od, sourceKey: sk, overUnder: ou, thresholdValue: tv, playerFromTeams: pt });
+          void sendMessage({ type: 'UPDATE_BET_STATUS', stake: stk, status: st, actualReturn: ret, marketHint: mh, team1: t1, team2: t2, odds: od, sourceKey: sk, overUnder: ou, thresholdValue: tv, playerFromTeams: pt, event: ev });
         }
         sentSettledCounts.set(dedupKey, alreadySent + delta);
       }
-      // Marca como enviado por sourceKey
       cards.forEach(({ sourceKey }) => sentSettledSourceKeys.add(sourceKey));
     });
   } finally {
@@ -863,22 +941,49 @@ void refreshCaptureState().then(() => {
 // "Em Aberto ↔ Resolvidas" cada vez mais rápido (45s sem flag, 22.5s com
 // 2 setIntervals, 15s com 3…). E pior: REPORT_CHECK_TIME era emitido
 // várias vezes por ciclo, gerando o flicker do "Próxima em".
+let controllerIntervalId = null;
 let controllerIntervalStarted = false;
-function makeThisTheController() {
+let originalTitle = document.title;
+
+async function makeThisTheController() {
+  await refreshCaptureState();
   if (controllerIntervalStarted) return;
   sessionStorage.setItem('zen365Controller', 'true');
+  originalTitle = document.title;
   document.title = "Captura";
   controllerIntervalStarted = true;
-  setInterval(switchMyBetsTab, TAB_SWITCH_INTERVAL_MS);
+  controllerIntervalId = setInterval(switchMyBetsTab, TAB_SWITCH_INTERVAL_MS);
   console.log('[Zen365 DEBUG] Auto-tab switching started (single interval)');
+
+  // Se já está em Minhas Apostas, executa a primeira verificação imediatamente
+  if (location.hash.startsWith('#/MB/')) {
+    reportCheckTime();
+    void extractOpenBets();
+    extractSettledBets();
+  }
 }
 
-// Listen for messages to set this tab as controller
+function stopController() {
+  extensionActive = false;
+  sessionStorage.removeItem('zen365Controller');
+  if (controllerIntervalId) clearInterval(controllerIntervalId);
+  controllerIntervalId = null;
+  controllerIntervalStarted = false;
+  document.title = originalTitle || "bet365 - Apostas Desportivas";
+  console.log('[Zen365 DEBUG] Auto-tab switching stopped');
+}
+
+// Listen for messages to set/unset this tab as controller
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message.type === 'SET_CONTROLLER_TAB') {
-    makeThisTheController();
+    void makeThisTheController();
     sendResponse({ ok: true });
-    return true; // Indicates we want to send a response asynchronously
+    return true;
+  }
+  if (message.type === 'UNSET_CONTROLLER_TAB') {
+    stopController();
+    sendResponse({ ok: true });
+    return true;
   }
 });
 
@@ -887,7 +992,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 // navigations within the same tab, so a controller tab that navigates away
 // from My Bets must NOT auto-switch on other pages.
 if (sessionStorage.getItem('zen365Controller') === 'true' && location.hash.startsWith('#/MB/')) {
-  makeThisTheController();
+  void makeThisTheController();
 } else {
   // Clear stale controller flag if we're not on My Bets
   if (sessionStorage.getItem('zen365Controller') === 'true') {

@@ -117,6 +117,12 @@ function fromRemote(row) {
     statusSource: row.status_source,
     profit: row.profit === null ? null : Number(row.profit),
     version: Number(row.version),
+    overUnder: row.over_under ?? null,
+    thresholdValue: row.threshold_value === null ? null : Number(row.threshold_value),
+    playerFromTeams: row.player_from_teams ?? null,
+    isMultiple: Boolean(row.is_multiple),
+    multiSelections: Array.isArray(row.multi_selections) ? row.multi_selections : null,
+    multiMarkets: Array.isArray(row.multi_markets) ? row.multi_markets : null,
   };
 }
 

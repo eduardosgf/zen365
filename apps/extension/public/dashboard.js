@@ -217,12 +217,9 @@ async function renderSyncState() {
 }
 
 async function loadPreferences() {
-  const preferences = await chrome.storage.sync.get(['active', 'autoRefresh', 'autoRefreshInterval', 'openBetsUrl']);
+  const preferences = await chrome.storage.sync.get(['active', 'openBetsUrl']);
   $('activeToggle').checked = Boolean(preferences.active);
   $('toggleLabel').textContent = preferences.active ? 'Ativado' : 'Desativado';
-  $('autoRefreshToggle').checked = Boolean(preferences.autoRefresh);
-  $('intervalSelect').value = String(preferences.autoRefreshInterval || 3);
-  $('intervalSelect').disabled = !preferences.autoRefresh;
   $('openBetsUrlInput').value = preferences.openBetsUrl || 'https://www.bet365.bet.br/#/MB/UB';
 }
 
@@ -259,9 +256,15 @@ authModeBtn.addEventListener('click', () => setAuthMode(!isSignUp));
 $('signOutBtn').addEventListener('click', async () => { await sendMessage({ type: 'AUTH_SIGN_OUT' }); $('passwordInput').value = ''; renderAnonymous(); });
 $('openWebDashboardBtn').addEventListener('click', async () => { const response = await sendMessage({ type: 'OPEN_WEB_DASHBOARD' }); if (!response?.ok) alert(response?.error || 'Não foi possível abrir o dashboard.'); });
 $('syncNowBtn').addEventListener('click', async () => { $('syncNowBtn').disabled = true; await sendMessage({ type: 'SYNC_NOW' }); $('syncNowBtn').disabled = false; await loadAndRender(); await renderSyncState(); });
-$('activeToggle').addEventListener('change', async () => { await chrome.storage.sync.set({ active: $('activeToggle').checked }); $('toggleLabel').textContent = $('activeToggle').checked ? 'Ativado' : 'Desativado'; });
-$('autoRefreshToggle').addEventListener('change', async () => { await chrome.storage.sync.set({ autoRefresh: $('autoRefreshToggle').checked }); $('intervalSelect').disabled = !$('autoRefreshToggle').checked; });
-$('intervalSelect').addEventListener('change', () => chrome.storage.sync.set({ autoRefreshInterval: Number($('intervalSelect').value) }));
+$('activeToggle').addEventListener('change', async () => {
+  const active = $('activeToggle').checked;
+  await chrome.storage.sync.set({ active });
+  $('toggleLabel').textContent = active ? 'Ativado' : 'Desativado';
+  // Solicita explicitamente a abertura/uso da aba — independente do storage.onChanged
+  if (active) {
+    await sendMessage({ type: 'OPEN_CONTROLLER_TAB' });
+  }
+});
 $('openBetsUrlInput').addEventListener('change', () => chrome.storage.sync.set({ openBetsUrl: $('openBetsUrlInput').value.trim() || 'https://www.bet365.bet.br/#/MB/UB' }));
 $('clearBtn').addEventListener('click', async () => { if (confirm('Tem certeza que quer arquivar todo o histórico de apostas?')) { await sendMessage({ type: 'CLEAR_ALL' }); await loadAndRender(); } });
 filterTypeSelect.addEventListener('change', () => { const show = filterTypeSelect.value === 'specific_month'; filterMonthSelect.hidden = !show; filterYearSelect.hidden = !show; if (show) filterMonthSelect.value = String(new Date().getMonth()); renderSummary(applyFilter(allBets)); renderTable(applyFilter(allBets)); });
