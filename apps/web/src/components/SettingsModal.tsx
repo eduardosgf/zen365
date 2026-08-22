@@ -18,14 +18,16 @@ function saveSettings(s: ManagementSettings) {
 
 interface Props {
   onClose: () => void;
+  onSave?: (settings: ManagementSettings) => void;
 }
 
-export default function SettingsModal({ onClose }: Props) {
+export default function SettingsModal({ onClose, onSave }: Props) {
   const [form, setForm] = useState<ManagementSettings>(loadSettings);
   const [saved, setSaved] = useState(false);
 
   const handleSave = () => {
     saveSettings(form);
+    onSave?.(form);
     setSaved(true);
     setTimeout(() => { setSaved(false); onClose(); }, 600);
   };
@@ -140,6 +142,102 @@ export default function SettingsModal({ onClose }: Props) {
               placeholder="15%"
             />
           </div>
+          <div className="settings-divider" />
+          <h4 style={{ margin: '0 0 12px', fontSize: 14, fontWeight: 600 }}>Notificações</h4>
+          <div className="form-row" style={{ alignItems: 'center' }}>
+            <label>Ativar notificações</label>
+            <label className="toggle-switch" style={{ cursor: 'pointer' }}>
+              <input
+                type="checkbox"
+                checked={form.notificationsEnabled}
+                onChange={e => update({ notificationsEnabled: e.target.checked })}
+              />
+              <span className="toggle-slider" />
+            </label>
+          </div>
+          {form.notificationsEnabled && (
+            <>
+              <div className="form-row" style={{ alignItems: 'center' }}>
+                <label>Notificar ao ganhar (green)</label>
+                <label className="toggle-switch" style={{ cursor: 'pointer' }}>
+                  <input
+                    type="checkbox"
+                    checked={form.notifyOnGreen}
+                    onChange={e => update({ notifyOnGreen: e.target.checked })}
+                  />
+                  <span className="toggle-slider" />
+                </label>
+              </div>
+              <div className="form-row" style={{ alignItems: 'center' }}>
+                <label>Notificar ao perder</label>
+                <label className="toggle-switch" style={{ cursor: 'pointer' }}>
+                  <input
+                    type="checkbox"
+                    checked={form.notifyOnLoss}
+                    onChange={e => update({ notifyOnLoss: e.target.checked })}
+                  />
+                  <span className="toggle-slider" />
+                </label>
+              </div>
+              <div className="form-row" style={{ alignItems: 'center' }}>
+                <label>Notificar ao apostar</label>
+                <label className="toggle-switch" style={{ cursor: 'pointer' }}>
+                  <input
+                    type="checkbox"
+                    checked={form.notifyOnBetPlaced}
+                    onChange={e => update({ notifyOnBetPlaced: e.target.checked })}
+                  />
+                  <span className="toggle-slider" />
+                </label>
+              </div>
+              <div className="form-row" style={{ alignItems: 'center' }}>
+                <label>Limites por conta</label>
+                <label className="toggle-switch" style={{ cursor: 'pointer' }}>
+                  <input
+                    type="checkbox"
+                    checked={form.perAccountLimits}
+                    onChange={e => update({ perAccountLimits: e.target.checked })}
+                  />
+                  <span className="toggle-slider" />
+                </label>
+                <span className="form-hint">{form.perAccountLimits ? 'Meta/limite individual por conta bet365' : 'Meta/limite somando todas as contas'}</span>
+              </div>
+              <div className="form-row">
+                <label>Meta diária</label>
+                <input
+                  type="number"
+                  className="form-input"
+                  value={form.dailyGoal ?? ''}
+                  onChange={e => update({ dailyGoal: e.target.value ? Number(e.target.value) : null })}
+                  placeholder="R$ 500,00"
+                />
+                <span className="form-hint">Lucro alvo no dia. Notifica quando atingir.</span>
+              </div>
+              <div className="form-row" style={{ alignItems: 'center' }}>
+                <label>Notificar meta diária</label>
+                <label className="toggle-switch" style={{ cursor: 'pointer' }}>
+                  <input
+                    type="checkbox"
+                    checked={form.notifyOnDailyGoal}
+                    onChange={e => update({ notifyOnDailyGoal: e.target.checked })}
+                  />
+                  <span className="toggle-slider" />
+                </label>
+              </div>
+              <div className="form-row" style={{ alignItems: 'center' }}>
+                <label>Notificar limite de perda</label>
+                <label className="toggle-switch" style={{ cursor: 'pointer' }}>
+                  <input
+                    type="checkbox"
+                    checked={form.notifyOnLossLimit}
+                    onChange={e => update({ notifyOnLossLimit: e.target.checked })}
+                  />
+                  <span className="toggle-slider" />
+                </label>
+                <span className="form-hint">Usa o "Limite de perda diária" definido acima</span>
+              </div>
+            </>
+          )}
           <div className="form-actions">
             <button className="btn btn-ghost" onClick={onClose}>Cancelar</button>
             <button className="btn btn-primary" onClick={handleSave}>

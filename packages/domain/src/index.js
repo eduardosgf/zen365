@@ -645,4 +645,12 @@ export const DEFAULT_MANAGEMENT_SETTINGS = {
   alertThreshold50: true,
   alertThreshold80: true,
   alertThreshold100: true,
+  notificationsEnabled: false,
+  notifyOnGreen: true,
+  notifyOnLoss: true,
+  notifyOnBetPlaced: true,
+  notifyOnDailyGoal: true,
+  notifyOnLossLimit: true,
+  dailyGoal: null,
+  perAccountLimits: true,
 };

@@ -16,7 +16,7 @@ export default defineConfig(({ mode }) => {
         name: `${env.VITE_APP_NAME || 'Zen365'} - Dashboard de Apostas`,
         version: '0.1.0',
         description: 'Captura apostas confirmadas e sincroniza o histórico privado da sua conta.',
-        permissions: ['storage', 'tabs', 'alarms'],
+        permissions: ['storage', 'tabs', 'alarms', 'notifications'],
         host_permissions: [...BET365_HOSTS, ...(supabaseOrigin ? [`${supabaseOrigin}/*`] : [])],
         content_security_policy: {
           extension_pages: `script-src 'self'; object-src 'self'; connect-src 'self'${supabaseOrigin ? ` ${supabaseOrigin} ${supabaseWsOrigin}` : ''}`,

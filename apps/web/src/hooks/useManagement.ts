@@ -92,6 +92,14 @@ export function useManagement(): ManagementData {
           alertThreshold50: settingsData.alert_threshold_50 ?? DEFAULT_MANAGEMENT_SETTINGS.alertThreshold50,
           alertThreshold80: settingsData.alert_threshold_80 ?? DEFAULT_MANAGEMENT_SETTINGS.alertThreshold80,
           alertThreshold100: settingsData.alert_threshold_100 ?? DEFAULT_MANAGEMENT_SETTINGS.alertThreshold100,
+          notificationsEnabled: settingsData.notifications_enabled ?? DEFAULT_MANAGEMENT_SETTINGS.notificationsEnabled,
+          notifyOnGreen: settingsData.notify_on_green ?? DEFAULT_MANAGEMENT_SETTINGS.notifyOnGreen,
+          notifyOnLoss: settingsData.notify_on_loss ?? DEFAULT_MANAGEMENT_SETTINGS.notifyOnLoss,
+          notifyOnBetPlaced: settingsData.notify_on_bet_placed ?? DEFAULT_MANAGEMENT_SETTINGS.notifyOnBetPlaced,
+          notifyOnDailyGoal: settingsData.notify_on_daily_goal ?? DEFAULT_MANAGEMENT_SETTINGS.notifyOnDailyGoal,
+          notifyOnLossLimit: settingsData.notify_on_loss_limit ?? DEFAULT_MANAGEMENT_SETTINGS.notifyOnLossLimit,
+          dailyGoal: settingsData.daily_goal ?? DEFAULT_MANAGEMENT_SETTINGS.dailyGoal,
+          perAccountLimits: settingsData.per_account_limits ?? DEFAULT_MANAGEMENT_SETTINGS.perAccountLimits,
         };
         setSettings(loaded);
         saveLocalSettings(loaded);
@@ -155,6 +163,14 @@ export function useManagement(): ManagementData {
       p_alert_threshold_50: s.alertThreshold50,
       p_alert_threshold_80: s.alertThreshold80,
       p_alert_threshold_100: s.alertThreshold100,
+      p_notifications_enabled: s.notificationsEnabled,
+      p_notify_on_green: s.notifyOnGreen,
+      p_notify_on_loss: s.notifyOnLoss,
+      p_notify_on_bet_placed: s.notifyOnBetPlaced,
+      p_notify_on_daily_goal: s.notifyOnDailyGoal,
+      p_notify_on_loss_limit: s.notifyOnLossLimit,
+      p_daily_goal: s.dailyGoal,
+      p_per_account_limits: s.perAccountLimits,
     });
     // RPC error is non-blocking — localStorage is the primary persistence
   }, [settings]);

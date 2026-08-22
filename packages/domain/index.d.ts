@@ -216,6 +216,14 @@ export interface ManagementSettings {
   alertThreshold50: boolean;
   alertThreshold80: boolean;
   alertThreshold100: boolean;
+  notificationsEnabled: boolean;
+  notifyOnGreen: boolean;
+  notifyOnLoss: boolean;
+  notifyOnBetPlaced: boolean;
+  notifyOnDailyGoal: boolean;
+  notifyOnLossLimit: boolean;
+  dailyGoal: number | null;
+  perAccountLimits: boolean;
 }
 
 export interface DrawdownResult {

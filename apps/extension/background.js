@@ -1,4 +1,4 @@
-import { getAuthState, signIn, signOut, signUp } from './src/auth.js';
+import { getAuthState, getSupabase, refreshSessionIfNeeded, signIn, signOut, signUp } from './src/auth.js';
 import { WEB_APP_URL } from './src/config.js';
 import { clearAccountCache, enqueueArchive, enqueueUpsert, enqueueUpsertAccountBalance, getBets, getSyncState, importLegacyBets, saveBets } from './src/bet-cache.js';
 import { syncNow } from './src/sync-engine.js';
@@ -9,6 +9,112 @@ const BET365_URL_PATTERNS = ['*://*.bet365.com/*', '*://*.bet365.bet.br/*', '*:/
 let lastControllerTabOpenedAt = 0;
 let controllerTabId = null;
 let controllerBootingAt = 0;
+
+console.log('[Zen365] Service worker loaded at', new Date().toISOString());
+
+// ── Notificações ─────────────────────────────────────────────────────────────
+const DEFAULT_NOTIFICATIONS = {
+  notificationsEnabled: false,
+  notifyOnGreen: true,
+  notifyOnLoss: true,
+  notifyOnBetPlaced: true,
+  notifyOnDailyGoal: true,
+  notifyOnLossLimit: true,
+  dailyGoal: null,
+  perAccountLimits: true,
+  dailyLossLimit: 200,
+};
+
+async function getNotificationSettings() {
+  try {
+    // Tentar cache local primeiro
+    const raw = await chrome.storage.local.get('zen365-notification-settings');
+    const cached = { ...DEFAULT_NOTIFICATIONS, ...raw['zen365-notification-settings'] };
+    // Se notificationsEnabled está true no cache, usar direto
+    if (cached.notificationsEnabled) return cached;
+    // Se não, tentar buscar do Supabase
+    try {
+      const session = await refreshSessionIfNeeded();
+      if (session) {
+        const { data: sd } = await getSupabase()
+          .from('user_management_settings')
+          .select('notifications_enabled,notify_on_green,notify_on_loss,notify_on_bet_placed,notify_on_daily_goal,notify_on_loss_limit,daily_goal,per_account_limits,daily_loss_limit')
+          .single();
+        if (sd) {
+          const settings = {
+            notificationsEnabled: sd.notifications_enabled ?? false,
+            notifyOnGreen: sd.notify_on_green ?? true,
+            notifyOnLoss: sd.notify_on_loss ?? true,
+            notifyOnBetPlaced: sd.notify_on_bet_placed ?? true,
+            notifyOnDailyGoal: sd.notify_on_daily_goal ?? true,
+            notifyOnLossLimit: sd.notify_on_loss_limit ?? true,
+            dailyGoal: sd.daily_goal ?? null,
+            perAccountLimits: sd.per_account_limits ?? true,
+            dailyLossLimit: sd.daily_loss_limit ?? 200,
+          };
+          await chrome.storage.local.set({ 'zen365-notification-settings': settings });
+          console.log('[Zen365 Notify] fetched from Supabase:', settings.notificationsEnabled);
+          return settings;
+        }
+      }
+    } catch (_) {}
+    return cached;
+  } catch (_) {
+    return DEFAULT_NOTIFICATIONS;
+  }
+}
+
+function notify(title, message) {
+  try {
+    chrome.notifications.create(`zen365-${Date.now()}`, {
+      type: 'basic',
+      iconUrl: 'assets/icons/icone-logo.png',
+      title,
+      message,
+    });
+  } catch (_) {}
+}
+
+function todayKey() {
+  return new Date().toISOString().slice(0, 10);
+}
+
+async function checkDailyLimits(betAccount) {
+  const settings = await getNotificationSettings();
+  console.log('[Zen365 Notify] checkDailyLimits - enabled:', settings.notificationsEnabled, 'account:', betAccount, 'perAccount:', settings.perAccountLimits);
+  if (!settings.notificationsEnabled) return;
+  const bets = await getBets();
+  const today = todayKey();
+  const resolvedToday = bets.filter((b) =>
+    b.status !== 'pending' && b.timestamp && b.timestamp.slice(0, 10) === today
+  );
+  const scope = settings.perAccountLimits && betAccount ? betAccount : 'Todas as contas';
+  const scoped = settings.perAccountLimits && betAccount
+    ? resolvedToday.filter((b) => b.account === betAccount)
+    : resolvedToday;
+  let totalProfit = 0;
+  let totalLoss = 0;
+  for (const b of scoped) {
+    if (b.status === 'won' || b.status === 'cashout') totalProfit += (b.actualReturn ?? b.potentialReturn ?? 0) - b.stake;
+    else if (b.status === 'lost') { totalProfit -= b.stake; totalLoss += b.stake; }
+  }
+  if (settings.notifyOnDailyGoal && settings.dailyGoal && totalProfit >= settings.dailyGoal) {
+    const key = `zen365-goal-${today}-${scope}`;
+    const data = await chrome.storage.local.get(key);
+    if (!data[key]) {
+      await chrome.storage.local.set({ [key]: true });
+      notify('Meta diária atingida!', `${scope}: lucro R$ ${totalProfit.toFixed(2)} (meta: R$ ${settings.dailyGoal.toFixed(2)})`);
+    }
+  }
+  if (settings.notifyOnLossLimit && settings.dailyLossLimit && totalLoss >= settings.dailyLossLimit) {
+    const key = `zen365-loss-${today}-${scope}`;
+    const data = await chrome.storage.local.get(key);
+    if (!data[key]) {
+      await chrome.storage.local.set({ [key]: true });
+      notify('Limite de perda atingido!', `${scope}: perda R$ ${totalLoss.toFixed(2)} (limite: R$ ${settings.dailyLossLimit.toFixed(2)})`);
+    }
+  }
+}
 
 function isBet365Sender(sender) {
   try {
@@ -95,6 +201,13 @@ async function handleNewBet(bet) {
   if (!(await captureEnabled())) return { ok: false, reason: 'capture_disabled' };
   const fingerprint = bet.fingerprint || `${bet.selection}|${bet.stake}|${bet.odds}`;
   await queueAndSync(() => enqueueUpsert({ ...bet, fingerprint, sourceKey: bet.sourceKey || bet.id }));
+  const ns = await getNotificationSettings();
+  console.log('[Zen365 Notify] handleNewBet - enabled:', ns.notificationsEnabled, 'betPlaced:', ns.notifyOnBetPlaced);
+  if (ns.notificationsEnabled && ns.notifyOnBetPlaced) {
+    const label = bet.isMultiple ? 'Múltipla' : (bet.selection || 'Aposta');
+    const detail = bet.team1 && bet.team2 ? `${bet.team1} x ${bet.team2}` : (bet.event || '');
+    notify('Nova aposta capturada', `${label}${detail ? ' — ' + detail : ''} | Odd: ${bet.odds} | R$ ${Number(bet.stake).toFixed(2)}`);
+  }
   return { ok: true, duplicate: false };
 }
 
@@ -185,6 +298,7 @@ async function handleSettledBet(message) {
 
   const actualReturn = message.actualReturn ?? (message.status === 'lost' ? 0 : message.status === 'void' ? target.stake : target.potentialReturn);
   await queueAndSync(() => enqueueUpsert({ ...target, status: message.status, actualReturn }, { source: target.source || 'extension', statusSource: 'scraped' }));
+  await notifySettled(target, message.status, actualReturn);
   return { ok: true };
 }
 
@@ -193,7 +307,27 @@ async function handleManualStatus({ id, status, actualReturn }) {
   if (!target) return { ok: false, reason: 'not_found' };
   const resolvedReturn = actualReturn ?? (status === 'won' || status === 'cashout' ? target.potentialReturn : status === 'void' ? target.stake : status === 'lost' ? 0 : null);
   await queueAndSync(() => enqueueUpsert({ ...target, status, actualReturn: resolvedReturn }, { source: target.source || 'extension', statusSource: 'manual' }));
+  await notifySettled(target, status, resolvedReturn);
   return { ok: true };
+}
+
+async function notifySettled(bet, status, actualReturn) {
+  const ns = await getNotificationSettings();
+  console.log('[Zen365 Notify] notifySettled - enabled:', ns.notificationsEnabled, 'status:', status, 'green:', ns.notifyOnGreen, 'loss:', ns.notifyOnLoss);
+  if (!ns.notificationsEnabled) return;
+  const label = bet.isMultiple ? 'Múltipla' : (bet.selection || 'Aposta');
+  const detail = bet.team1 && bet.team2 ? `${bet.team1} x ${bet.team2}` : (bet.event || '');
+  const profit = (actualReturn ?? 0) - bet.stake;
+  if (status === 'won' || status === 'cashout') {
+    if (ns.notifyOnGreen) {
+      notify('GREEN!', `${label}${detail ? ' — ' + detail : ''} | Lucro: R$ ${profit.toFixed(2)}`);
+    }
+  } else if (status === 'lost') {
+    if (ns.notifyOnLoss) {
+      notify('Perdeu', `${label}${detail ? ' — ' + detail : ''} | Perda: R$ ${bet.stake.toFixed(2)}`);
+    }
+  }
+  await checkDailyLimits(bet.account);
 }
 
 async function handleAccountBalance(message) {

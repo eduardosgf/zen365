@@ -86,6 +86,30 @@ async function runSync() {
 
     const bets = await pullRemoteBets();
     const remaining = await getOutbox();
+
+    // Cache notification settings in chrome.storage.local
+    try {
+      const { data: sd } = await getSupabase()
+        .from('user_management_settings')
+        .select('notifications_enabled,notify_on_green,notify_on_loss,notify_on_bet_placed,notify_on_daily_goal,notify_on_loss_limit,daily_goal,per_account_limits,daily_loss_limit')
+        .single();
+      if (sd) {
+        const notifSettings = {
+          notificationsEnabled: sd.notifications_enabled ?? false,
+          notifyOnGreen: sd.notify_on_green ?? true,
+          notifyOnLoss: sd.notify_on_loss ?? true,
+          notifyOnBetPlaced: sd.notify_on_bet_placed ?? true,
+          notifyOnDailyGoal: sd.notify_on_daily_goal ?? true,
+          notifyOnLossLimit: sd.notify_on_loss_limit ?? true,
+          dailyGoal: sd.daily_goal ?? null,
+          perAccountLimits: sd.per_account_limits ?? true,
+          dailyLossLimit: sd.daily_loss_limit ?? 200,
+        };
+        console.log('[Zen365 Sync] caching notification settings:', JSON.stringify(notifSettings));
+        await chrome.storage.local.set({ 'zen365-notification-settings': notifSettings });
+      }
+    } catch (_) { /* settings fetch non-blocking */ }
+
     await saveSyncState({ status: remaining.length ? 'pending' : 'synced', pendingCount: remaining.length, lastSyncedAt: new Date().toISOString(), lastError: null });
     return { synced: true, bets };
   } catch (error) {

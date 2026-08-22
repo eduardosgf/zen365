@@ -844,6 +844,47 @@ tbody tr:last-child td {
   opacity: 0.5;
 }
 
+/* ── Botões de ação (ícones) ─────────────────────────────────────────── */
+.btn-icon {
+  width: 30px;
+  height: 30px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.15s, color 0.15s;
+  color: var(--muted);
+  padding: 0;
+}
+.btn-icon:hover {
+  background: var(--border);
+}
+.btn-icon:disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
+}
+.btn-icon.btn-edit {
+  color: var(--accent);
+}
+.btn-icon.btn-edit:hover {
+  background: rgba(0, 122, 255, 0.1);
+}
+.btn-icon.btn-delete {
+  color: var(--lost);
+}
+.btn-icon.btn-delete:hover {
+  background: rgba(255, 59, 48, 0.1);
+}
+
+/* ── Sem quebra de página nas rows ──────────────────────────────────── */
+.table-wrap table tr {
+  page-break-inside: avoid;
+  break-inside: avoid;
+}
+
 /* ── Charts ───────────────────────────────────────────────────────────── */
 .charts-grid {
   display: grid;
@@ -1644,4 +1685,48 @@ tbody tr:last-child td {
   .period-buttons {
     flex-wrap: wrap;
   }
+}
+
+/* ── Toggle Switch ──────────────────────────────────────────────────── */
+.toggle-switch {
+  position: relative;
+  display: inline-block;
+  width: 40px;
+  height: 22px;
+  flex-shrink: 0;
+}
+.toggle-switch input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+.toggle-slider {
+  position: absolute;
+  cursor: pointer;
+  inset: 0;
+  background: var(--border);
+  border-radius: 22px;
+  transition: background 0.2s;
+}
+.toggle-slider::before {
+  content: '';
+  position: absolute;
+  height: 16px;
+  width: 16px;
+  left: 3px;
+  bottom: 3px;
+  background: white;
+  border-radius: 50%;
+  transition: transform 0.2s;
+}
+.toggle-switch input:checked + .toggle-slider {
+  background: var(--accent);
+}
+.toggle-switch input:checked + .toggle-slider::before {
+  transform: translateX(18px);
+}
+.settings-divider {
+  height: 1px;
+  background: var(--separator);
+  margin: 4px 0;
 }

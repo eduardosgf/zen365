@@ -441,7 +441,7 @@ export default function ManagementPage() {
       </div>
 
       {settingsTab && (
-        <SettingsModal onClose={() => { setSettingsTab(false); }} />
+        <SettingsModal onClose={() => { setSettingsTab(false); }} onSave={(s) => m.saveSettings(s)} />
       )}
 
       {showSiteSettings && <SiteSettings onClose={() => setShowSiteSettings(false)} />}
